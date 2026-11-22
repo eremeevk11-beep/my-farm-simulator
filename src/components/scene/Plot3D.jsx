@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { RoundedBox, Sparkles } from '@react-three/drei'
-import { plotUnlockCost } from '../../game/constants.js'
-import { formatDuration, formatNumber } from '../../utils/format.js'
+import { plotUnlockCost } from '../../data/maps.js'
+import useHoldInteraction from '../../hooks/useHoldInteraction.js'
+import { formatNumber } from '../../utils/format.js'
 import CropPlant from './Plants.jsx'
 import HarvestBurst from './HarvestBurst.jsx'
+import ProgressBar3D from './ProgressBar3D.jsx'
 import { FloatingLabel3D, Label3D } from './Label3D.jsx'
 
 const effectColors = {
@@ -16,97 +17,25 @@ const effectColors = {
   success: '#86efac',
 }
 
-function ProgressBar({ progress, ready, remainingMs }) {
-  return (
-    <group position={[0, 1.18, 0]}>
-      <mesh>
-        <boxGeometry args={[1.02, 0.09, 0.09]} />
-        <meshStandardMaterial color="#e7e5e4" roughness={0.8} />
-      </mesh>
-      <group position={[-0.48, 0, 0.07]}>
-        <mesh
-          position={[(0.96 * progress) / 2, 0, 0]}
-          scale={[Math.max(0.02, progress), 1, 1]}
-        >
-          <boxGeometry args={[0.96, 0.11, 0.11]} />
-          <meshStandardMaterial
-            color={ready ? '#22c55e' : '#f59e0b'}
-            emissive={ready ? '#166534' : '#92400e'}
-            emissiveIntensity={0.18}
-          />
-        </mesh>
-      </group>
-      {!ready && (
-        <Label3D
-          text={formatDuration(remainingMs)}
-          position={[0, 0.28, 0]}
-          height={0.2}
-          color="#57534e"
-          background="rgba(255,255,255,0.85)"
-        />
-      )}
-    </group>
-  )
-}
-
-export default function Plot3D({ plot, position, effects, selectedCrop, onInteract }) {
-  const [hovered, setHovered] = useState(false)
-  const hold = useRef({ timeout: null, interval: null })
-
-  const stopHold = useCallback(() => {
-    if (hold.current.timeout) window.clearTimeout(hold.current.timeout)
-    if (hold.current.interval) window.clearInterval(hold.current.interval)
-    hold.current = { timeout: null, interval: null }
-  }, [])
-
-  useEffect(() => {
-    window.addEventListener('pointerup', stopHold)
-    window.addEventListener('pointercancel', stopHold)
-    return () => {
-      window.removeEventListener('pointerup', stopHold)
-      window.removeEventListener('pointercancel', stopHold)
-      stopHold()
-    }
-  }, [stopHold])
-
-  useEffect(() => {
-    if (!hovered) return undefined
-    document.body.style.cursor = 'pointer'
-    return () => {
-      document.body.style.cursor = ''
-    }
-  }, [hovered])
-
-  const startHold = (event) => {
-    event.stopPropagation()
-    if (event.button != null && event.button !== 0) return
-    stopHold()
-    onInteract(plot.id)
-    hold.current.timeout = window.setTimeout(() => {
-      hold.current.interval = window.setInterval(() => onInteract(plot.id), 130)
-    }, 320)
-  }
-
-  const plotEffects = effects.filter((effect) => effect.plotId === plot.id)
+export default function Plot3D({ plot, position, mapId, effects, selectedSeed, onInteract }) {
+  const { hovered, start, hoverIn, hoverOut } = useHoldInteraction(() => onInteract('plot', plot.id))
+  const plotEffects = effects.filter((effect) => effect.plotId === `plot-${plot.id}`)
   const burstTrigger = plotEffects.find(
     (effect) => effect.kind === 'crop' || effect.kind === 'coin',
   )?.id
-  const lockCost = plotUnlockCost(plot.id)
+  const lockCost = plotUnlockCost(mapId, plot.id)
 
   return (
     <group position={position}>
-      <group
-        onPointerDown={startHold}
-        onPointerOver={(event) => {
-          event.stopPropagation()
-          setHovered(true)
-        }}
-        onPointerOut={() => {
-          setHovered(false)
-          stopHold()
-        }}
-      >
-        <RoundedBox args={[2, 0.18, 2]} radius={0.09} smoothness={3} position={[0, 0.06, 0]} castShadow receiveShadow>
+      <group onPointerDown={start} onPointerOver={hoverIn} onPointerOut={hoverOut}>
+        <RoundedBox
+          args={[2, 0.18, 2]}
+          radius={0.09}
+          smoothness={3}
+          position={[0, 0.06, 0]}
+          castShadow
+          receiveShadow
+        >
           <meshStandardMaterial color="#b98857" roughness={0.95} />
         </RoundedBox>
         <RoundedBox
@@ -160,17 +89,24 @@ export default function Plot3D({ plot, position, effects, selectedCrop, onIntera
         </group>
       ) : (
         <>
-          {plot.crop ? (
+          {plot.item ? (
             <>
               <CropPlant
-                cropId={plot.crop.id}
+                cropId={plot.item.id}
                 progress={plot.progress}
                 ready={plot.ready}
                 phase={plot.id * 0.7}
               />
               {plot.ready && (
                 <>
-                  <Sparkles count={7} scale={[1.4, 1.1, 1.4]} size={3} speed={0.55} color="#ffe066" position={[0, 0.8, 0]} />
+                  <Sparkles
+                    count={7}
+                    scale={[1.4, 1.1, 1.4]}
+                    size={3}
+                    speed={0.55}
+                    color="#ffe066"
+                    position={[0, 0.8, 0]}
+                  />
                   <Label3D
                     text="Готово · собрать"
                     position={[0, 1.62, 0]}
@@ -179,11 +115,15 @@ export default function Plot3D({ plot, position, effects, selectedCrop, onIntera
                   />
                 </>
               )}
-              <ProgressBar progress={plot.progress} ready={plot.ready} remainingMs={plot.remainingMs} />
+              <ProgressBar3D
+                progress={plot.progress}
+                ready={plot.ready}
+                remainingMs={plot.remainingMs}
+              />
             </>
           ) : (
             <Label3D
-              text={hovered ? 'Посадить!' : selectedCrop?.emoji ?? '🌱'}
+              text={hovered ? 'Посадить!' : selectedSeed?.emoji ?? '🌱'}
               position={[0, 0.82, 0]}
               height={0.27}
               color={hovered ? '#ffffff' : '#57534e'}

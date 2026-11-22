@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getCrop } from './data/crops.js'
+import { getItem } from './data/items.js'
 import { useGameEngine } from './hooks/useGameEngine.js'
 import FarmScene from './components/FarmScene.jsx'
 import HeaderStats from './components/HeaderStats.jsx'
@@ -16,25 +16,37 @@ export default function App() {
   const farmInfo = {
     unlocked: game.plots.filter((plot) => plot.unlocked).length,
     total: game.plots.length,
-    ready: game.plots.filter((plot) => plot.ready).length,
+    ready:
+      game.plots.filter((plot) => plot.ready).length +
+      game.treeSlots.filter((slot) => slot.ready).length,
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#dcefe3]">
+    <div className="relative h-full w-full overflow-hidden">
       <FarmScene
         plots={game.plots}
+        treeSlots={game.treeSlots}
         effects={game.effects}
-        selectedCrop={getCrop(game.selectedCrop)}
+        selectedSeed={getItem(game.selectedSeed)}
+        mapConfig={game.mapConfig}
+        dayInfo={game.dayInfo}
+        activeMap={game.activeMap}
         onInteract={game.interact}
       />
 
       <HeaderStats
         coins={game.coins}
         levelInfo={game.xpInfo}
+        level={game.level}
         skillPoints={game.skillPoints}
         farmInfo={farmInfo}
+        mapConfig={game.mapConfig}
+        activeMap={game.activeMap}
+        unlockedMaps={game.unlockedMaps}
+        dayInfo={game.dayInfo}
         onOpenSkills={() => setSkillsOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onSwitchMap={game.switchMap}
       />
 
       <ToastStack effects={game.effects} />
@@ -44,10 +56,11 @@ export default function App() {
         level={game.level}
         seeds={game.seeds}
         produce={game.produce}
-        selectedCropId={game.selectedCrop}
+        selectedSeedId={game.selectedSeed}
         upgrades={game.upgrades}
         autoSell={game.settings.autoSell}
-        onSelectCrop={game.selectCrop}
+        mapConfig={game.mapConfig}
+        onSelectSeed={game.selectSeed}
         onBuySeed={game.buySeed}
         onSellProduce={game.sellProduce}
         onSellAll={game.sellAllProduce}

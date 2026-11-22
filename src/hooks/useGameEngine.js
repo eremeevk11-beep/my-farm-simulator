@@ -1,28 +1,49 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { CROPS, getCrop, isCropUnlocked } from '../data/crops.js'
+import { CROPS } from '../data/crops.js'
+import { getItem, getItemType, itemDurationMs } from '../data/items.js'
+import {
+  MAPS,
+  getMap,
+  plotUnlockCost,
+  seedCostFor,
+  sellPriceFor,
+  treeUnlockCost,
+  xpFor,
+} from '../data/maps.js'
+import { TREES } from '../data/trees.js'
 import {
   autoHarvesterLevel,
-  cropDurationMs,
   getUpgrade,
   luckyChance,
   xpMultiplier,
 } from '../data/upgrades.js'
-import {
-  AUTOSAVE_MS,
-  EFFECT_LIFETIME_MS,
-  SAVE_KEY,
-  SAVE_VERSION,
-  STARTING_COINS,
-  STARTING_PLOTS,
-  TICK_MS,
-  TOTAL_PLOTS,
-  plotUnlockCost,
-} from '../game/constants.js'
-import { getRemainingMs, getStageIndex, getPlotProgress, isPlotReady } from '../game/plots.js'
+import { AUTOSAVE_MS, EFFECT_LIFETIME_MS, SAVE_KEY, SAVE_VERSION, TICK_MS } from '../game/constants.js'
+import { getRemainingMs, getPlotProgress, getStageIndex, isPlotReady } from '../game/plots.js'
+import { computeReadyAt, getDayInfo } from '../game/time.js'
 import { applyXp, getLevelInfo } from '../game/progression.js'
 import { formatNumber, plural } from '../utils/format.js'
 
-const emptyCounts = () => Object.fromEntries(CROPS.map((crop) => [crop.id, 0]))
+const emptyCounts = () =>
+  Object.fromEntries([...CROPS, ...TREES].map((item) => [item.id, 0]))
+
+const newCell = (id, unlocked) => ({
+  id,
+  unlocked,
+  cropId: null,
+  plantedAt: 0,
+  durationMs: 0,
+  readyAt: 0,
+})
+
+function createMapState(map, unlocked = true) {
+  return {
+    unlocked,
+    plots: Array.from({ length: map.plotCount }, (_, id) => newCell(id, id < map.startingPlots)),
+    treeSlots: Array.from({ length: map.treeCount }, (_, id) =>
+      newCell(id, id < map.startingTrees),
+    ),
+  }
+}
 
 function createInitialState() {
   const seeds = emptyCounts()
@@ -30,19 +51,18 @@ function createInitialState() {
 
   return {
     version: SAVE_VERSION,
-    coins: STARTING_COINS,
+    startedAt: Date.now(),
+    coins: 150,
     level: 1,
     xp: 0,
     skillPoints: 0,
     seeds,
     produce: emptyCounts(),
-    plots: Array.from({ length: TOTAL_PLOTS }, (_, id) => ({
-      id,
-      unlocked: id < STARTING_PLOTS,
-      cropId: null,
-      plantedAt: 0,
-      durationMs: 0,
-    })),
+    activeMap: MAPS[0].id,
+    unlockedMaps: [MAPS[0].id],
+    maps: Object.fromEntries(
+      MAPS.map((map) => [map.id, createMapState(map, map.unlockLevel === 1)]),
+    ),
     upgrades: {
       greenThumb: 0,
       experiencedFarmer: 0,
@@ -63,42 +83,92 @@ const safeNumber = (value, fallback = 0) => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
 }
 
-/** Приводит сохранение к актуальной форме: старые/битые поля не ломают игру. */
+function normalizeCell(saved, id, unlocked, level) {
+  const item = saved?.cropId ? getItem(saved.cropId) : null
+  const plantedAt = safeNumber(saved?.plantedAt)
+  const durationMs = safeNumber(saved?.durationMs)
+  const valid = item && plantedAt > 0 && durationMs > 0 && item.unlockLevel <= level
+  const savedReadyAt = safeNumber(saved?.readyAt)
+
+  return {
+    id,
+    unlocked,
+    cropId: valid ? item.id : null,
+    plantedAt: valid ? plantedAt : 0,
+    durationMs: valid ? durationMs : 0,
+    readyAt: valid ? savedReadyAt || computeReadyAt(plantedAt, durationMs) : 0,
+  }
+}
+
+/** Старые сохранения (12 грядок, версия 1) аккуратно расширяются до новых карт. */
 function normalizeState(raw) {
   const base = createInitialState()
   const seeds = emptyCounts()
   const produce = emptyCounts()
+  const level = Math.max(1, Math.floor(safeNumber(raw.level, 1)))
 
-  for (const crop of CROPS) {
-    seeds[crop.id] = Math.floor(safeNumber(raw.seeds?.[crop.id]))
-    produce[crop.id] = Math.floor(safeNumber(raw.produce?.[crop.id]))
+  for (const item of [...CROPS, ...TREES]) {
+    seeds[item.id] = Math.floor(safeNumber(raw.seeds?.[item.id]))
+    produce[item.id] = Math.floor(safeNumber(raw.produce?.[item.id]))
   }
 
-  const plots = base.plots.map((plot, index) => {
-    const saved = raw.plots?.[index]
-    const crop = saved?.cropId ? getCrop(saved.cropId) : null
-    const validCrop = crop && isCropUnlocked(crop, safeNumber(raw.level, 1))
-    const plantedAt = safeNumber(saved?.plantedAt)
-    const durationMs = safeNumber(saved?.durationMs)
+  const legacyPlotCells = Array.isArray(raw.plots) ? raw.plots : []
+  const unlockedMaps = MAPS.filter(
+    (map) =>
+      map.unlockLevel === 1 ||
+      (Array.isArray(raw.unlockedMaps)
+        ? raw.unlockedMaps.includes(map.id)
+        : level >= map.unlockLevel),
+  ).map((map) => map.id)
+  if (!unlockedMaps.includes(MAPS[0].id)) unlockedMaps.unshift(MAPS[0].id)
 
-    return {
-      id: index,
-      unlocked: index < STARTING_PLOTS || Boolean(saved?.unlocked),
-      cropId: validCrop && plantedAt > 0 && durationMs > 0 ? crop.id : null,
-      plantedAt: validCrop && plantedAt > 0 && durationMs > 0 ? plantedAt : 0,
-      durationMs: validCrop && plantedAt > 0 && durationMs > 0 ? durationMs : 0,
-    }
-  })
+  const maps = Object.fromEntries(
+    MAPS.map((map) => {
+      const savedMap = raw.maps?.[map.id] ?? {}
+      const legacy = map.id === MAPS[0].id ? legacyPlotCells : []
+      const savedPlots = Array.isArray(savedMap.plots) ? savedMap.plots : legacy
+      const savedTrees = Array.isArray(savedMap.treeSlots) ? savedMap.treeSlots : []
+
+      return [
+        map.id,
+        {
+          unlocked: unlockedMaps.includes(map.id),
+          plots: Array.from({ length: map.plotCount }, (_, index) =>
+            normalizeCell(
+              savedPlots[index],
+              index,
+              index < map.startingPlots || Boolean(savedPlots[index]?.unlocked),
+              level,
+            ),
+          ),
+          treeSlots: Array.from({ length: map.treeCount }, (_, index) =>
+            normalizeCell(
+              savedTrees[index],
+              index,
+              index < map.startingTrees || Boolean(savedTrees[index]?.unlocked),
+              level,
+            ),
+          ),
+        },
+      ]
+    }),
+  )
+
+  const activeMap = unlockedMaps.includes(raw.activeMap) ? raw.activeMap : MAPS[0].id
+  const selected = getItem(raw.selectedCrop)
 
   return {
     ...base,
-    coins: Math.floor(safeNumber(raw.coins, STARTING_COINS)),
-    level: Math.max(1, Math.floor(safeNumber(raw.level, 1))),
+    startedAt: safeNumber(raw.startedAt) || Date.now(),
+    coins: Math.floor(safeNumber(raw.coins, 150)),
+    level,
     xp: safeNumber(raw.xp),
     skillPoints: Math.floor(safeNumber(raw.skillPoints)),
     seeds,
     produce,
-    plots,
+    activeMap,
+    unlockedMaps,
+    maps,
     upgrades: Object.fromEntries(
       Object.entries(base.upgrades).map(([id, value]) => [
         id,
@@ -111,7 +181,7 @@ function normalizeState(raw) {
       planted: Math.floor(safeNumber(raw.stats?.planted)),
       earned: Math.floor(safeNumber(raw.stats?.earned)),
     },
-    selectedCrop: getCrop(raw.selectedCrop) ? raw.selectedCrop : 'wheat',
+    selectedCrop: selected ? selected.id : 'wheat',
   }
 }
 
@@ -121,7 +191,7 @@ function loadState() {
     const raw = window.localStorage.getItem(SAVE_KEY)
     if (!raw) return createInitialState()
     const parsed = JSON.parse(raw)
-    if (parsed?.version !== SAVE_VERSION || !Array.isArray(parsed.plots)) {
+    if (!parsed || (parsed.version !== 1 && parsed.version !== SAVE_VERSION)) {
       return createInitialState()
     }
     return normalizeState(parsed)
@@ -148,8 +218,18 @@ function saveState(state) {
 }
 
 const withSave = (state) => ({ ...state, saveRevision: state.saveRevision + 1 })
+const activeMapState = (state) => state.maps[state.activeMap]
 
-/** Добавляет всплывающую подпись, подавляя дубли от зажатия кнопки. */
+function updateMapState(state, patch) {
+  return {
+    ...state,
+    maps: {
+      ...state.maps,
+      [state.activeMap]: { ...activeMapState(state), ...patch },
+    },
+  }
+}
+
 function addEffect(state, effect) {
   const isNotice = effect.plotId == null
   const duplicate =
@@ -178,50 +258,88 @@ function notice(state, text, kind = 'info', createdAt = Date.now()) {
   return addEffect(state, { plotId: null, text, kind, createdAt })
 }
 
-function resetPlot(plot) {
-  return { ...plot, cropId: null, plantedAt: 0, durationMs: 0 }
+function emptyCell(cell) {
+  return { ...cell, cropId: null, plantedAt: 0, durationMs: 0, readyAt: 0 }
 }
 
-function plantPlot(state, plot, now) {
-  if (!plot.unlocked || plot.cropId) return state
-  const crop = getCrop(state.selectedCrop)
-  if (!crop || !isCropUnlocked(crop, state.level)) return notice(state, 'Это семя пока недоступно', 'warn', now)
-  if ((state.seeds[crop.id] ?? 0) < 1) {
-    return notice(state, `Нет семян: ${crop.name}`, 'warn', now)
+function plantCell(state, target, cell, now) {
+  if (!cell.unlocked || cell.cropId) return state
+  const itemId = state.selectedCrop
+  const item = getItem(itemId)
+  if (!item || getItemType(itemId) !== target) {
+    return notice(
+      state,
+      target === 'tree' ? 'Выберите семя дерева' : 'Выберите семя культуры',
+      'warn',
+      now,
+    )
+  }
+  if (state.level < item.unlockLevel) return notice(state, 'Это семя пока недоступно', 'warn', now)
+  if ((state.seeds[item.id] ?? 0) < 1) {
+    return notice(state, `Нет семян: ${item.name}`, 'warn', now)
   }
 
+  const map = getMap(state.activeMap)
+  const durationMs = itemDurationMs(item.id, state.upgrades, map.growthFactor)
   const planted = {
-    ...plot,
-    cropId: crop.id,
+    ...cell,
+    cropId: item.id,
     plantedAt: now,
-    durationMs: cropDurationMs(crop.id, state.upgrades),
+    durationMs,
+    readyAt: computeReadyAt(now, durationMs),
   }
+  const key = target === 'tree' ? 'treeSlots' : 'plots'
+  const mapState = activeMapState(state)
 
-  return {
-    ...state,
-    seeds: { ...state.seeds, [crop.id]: state.seeds[crop.id] - 1 },
-    plots: state.plots.map((item) => (item.id === plot.id ? planted : item)),
-    stats: { ...state.stats, planted: state.stats.planted + 1 },
+  let next = updateMapState(state, {
+    [key]: mapState[key].map((entry) => (entry.id === cell.id ? planted : entry)),
+  })
+  next = {
+    ...next,
+    seeds: { ...next.seeds, [item.id]: next.seeds[item.id] - 1 },
+    stats: { ...next.stats, planted: next.stats.planted + 1 },
   }
+  return next
 }
 
-function harvestPlot(state, plot, now, random) {
-  const crop = getCrop(plot.cropId)
-  if (!crop) return state
+function syncMapUnlocks(state, level, now) {
+  let unlockedMaps = state.unlockedMaps
+  let maps = state.maps
+  const opened = []
 
+  for (const map of MAPS) {
+    if (level < map.unlockLevel || unlockedMaps.includes(map.id)) continue
+    unlockedMaps = [...unlockedMaps, map.id]
+    maps = { ...maps, [map.id]: { ...maps[map.id], unlocked: true } }
+    opened.push(map)
+  }
+  if (opened.length === 0) return state
+
+  let next = { ...state, unlockedMaps, maps }
+  for (const map of opened) {
+    next = notice(next, `Открыта новая карта: ${map.name}!`, 'level', now)
+  }
+  return next
+}
+
+function harvestCell(state, target, cell, now, random) {
+  const item = getItem(cell.cropId)
+  if (!item) return state
+  const map = getMap(state.activeMap)
   const doubled = random() < luckyChance(state.upgrades)
   const amount = doubled ? 2 : 1
-  const coinsEarned = state.settings.autoSell ? crop.sellPrice * amount : 0
-  const xpGained = Math.round(crop.xp * xpMultiplier(state.upgrades))
+  const coinsEarned = state.settings.autoSell ? sellPriceFor(item, map) * amount : 0
+  const xpGained = Math.round(xpFor(item, map) * xpMultiplier(state.upgrades))
   const progression = applyXp(state, xpGained)
 
+  const effectId = `${target}-${cell.id}`
   const effects = [
-    { plotId: plot.id, text: `+${amount} ${crop.name}`, kind: 'crop', createdAt: now },
-    { plotId: plot.id, text: `+${xpGained} XP`, kind: 'xp', createdAt: now, delay: 140 },
+    { plotId: effectId, text: `+${amount} ${item.name}`, kind: 'crop', createdAt: now },
+    { plotId: effectId, text: `+${xpGained} XP`, kind: 'xp', createdAt: now, delay: 140 },
   ]
   if (coinsEarned > 0) {
     effects.push({
-      plotId: plot.id,
+      plotId: effectId,
       text: `+${formatNumber(coinsEarned)} монет`,
       kind: 'coin',
       createdAt: now,
@@ -240,108 +358,128 @@ function harvestPlot(state, plot, now, random) {
     })
   }
 
-  let next = {
-    ...state,
-    coins: state.coins + coinsEarned,
+  const key = target === 'tree' ? 'treeSlots' : 'plots'
+  const mapState = activeMapState(state)
+  let next = updateMapState(state, {
+    [key]: mapState[key].map((entry) => (entry.id === cell.id ? emptyCell(entry) : entry)),
+  })
+
+  next = {
+    ...next,
+    coins: next.coins + coinsEarned,
     produce: state.settings.autoSell
-      ? state.produce
-      : { ...state.produce, [crop.id]: (state.produce[crop.id] ?? 0) + amount },
-    plots: state.plots.map((item) => (item.id === plot.id ? resetPlot(item) : item)),
+      ? next.produce
+      : { ...next.produce, [item.id]: (next.produce[item.id] ?? 0) + amount },
     stats: {
-      ...state.stats,
-      harvested: state.stats.harvested + amount,
-      earned: state.stats.earned + coinsEarned,
+      ...next.stats,
+      harvested: next.stats.harvested + amount,
+      earned: next.stats.earned + coinsEarned,
     },
     level: progression.level,
     xp: progression.xp,
     skillPoints: progression.skillPoints,
   }
-  next = addEffects(next, effects)
-  return next
+  next = syncMapUnlocks(next, progression.level, now)
+  return addEffects(next, effects)
 }
 
 function gameReducer(state, action) {
   switch (action.type) {
     case 'INTERACT': {
-      const plot = state.plots.find((item) => item.id === action.plotId)
-      if (!plot) return state
+      const mapState = activeMapState(state)
+      const key = action.target === 'tree' ? 'treeSlots' : 'plots'
+      const cells = mapState[key]
+      const cell = cells.find((entry) => entry.id === action.slotId)
+      if (!cell) return state
 
-      if (!plot.unlocked) {
-        const cost = plotUnlockCost(plot.id)
+      if (!cell.unlocked) {
+        const cost =
+          action.target === 'tree'
+            ? treeUnlockCost(state.activeMap, cell.id)
+            : plotUnlockCost(state.activeMap, cell.id)
         if (state.coins < cost) {
-          return notice(state, `Нужно ${formatNumber(cost)} монет для грядки`, 'warn', action.now)
+          return notice(
+            state,
+            `Нужно ${formatNumber(cost)} монет для ${action.target === 'tree' ? 'места в саду' : 'грядки'}`,
+            'warn',
+            action.now,
+          )
         }
-        let next = {
-          ...state,
-          coins: state.coins - cost,
-          plots: state.plots.map((item) =>
-            item.id === plot.id ? { ...item, unlocked: true } : item,
-          ),
-        }
-        next = notice(next, `Грядка ${plot.id + 1} открыта!`, 'success', action.now)
-        next = plantPlot(next, next.plots[plot.id], action.now)
+        let next = updateMapState(state, {
+          [key]: cells.map((entry) => (entry.id === cell.id ? { ...entry, unlocked: true } : entry)),
+        })
+        next = { ...next, coins: next.coins - cost }
+        next = notice(
+          next,
+          `${action.target === 'tree' ? 'Место для дерева' : 'Грядка'} ${cell.id + 1} открыта!`,
+          'success',
+          action.now,
+        )
+        const unlockedCell = activeMapState(next)[key].find((entry) => entry.id === cell.id)
+        next = plantCell(next, action.target, unlockedCell, action.now)
         return withSave(next)
       }
 
-      if (plot.cropId) {
-        if (!isPlotReady(plot, action.now)) return state
-        return withSave(harvestPlot(state, plot, action.now, action.random))
+      if (cell.cropId) {
+        if (!isPlotReady(cell, action.now)) return state
+        return withSave(harvestCell(state, action.target, cell, action.now, action.random))
       }
 
-      const planted = plantPlot(state, plot, action.now)
+      const planted = plantCell(state, action.target, cell, action.now)
       return planted === state ? planted : withSave(planted)
     }
 
-    case 'SELECT_CROP': {
-      const crop = getCrop(action.cropId)
-      if (!crop || !isCropUnlocked(crop, state.level)) return state
-      if (state.selectedCrop === crop.id) return state
-      return withSave({ ...state, selectedCrop: crop.id })
+    case 'SELECT_SEED': {
+      const item = getItem(action.itemId)
+      if (!item || state.level < item.unlockLevel) return state
+      if (state.selectedCrop === item.id) return state
+      return withSave({ ...state, selectedCrop: item.id })
     }
 
     case 'BUY_SEED': {
-      const crop = getCrop(action.cropId)
-      if (!crop || !isCropUnlocked(crop, state.level)) return state
+      const item = getItem(action.itemId)
+      if (!item || state.level < item.unlockLevel) return state
       const quantity = Math.max(1, Math.floor(action.quantity ?? 1))
-      const cost = crop.seedCost * quantity
+      const cost = seedCostFor(item, getMap(state.activeMap)) * quantity
       if (state.coins < cost) return notice(state, 'Не хватает монет на семена', 'warn')
       let next = {
         ...state,
         coins: state.coins - cost,
-        seeds: { ...state.seeds, [crop.id]: (state.seeds[crop.id] ?? 0) + quantity },
+        seeds: { ...state.seeds, [item.id]: (state.seeds[item.id] ?? 0) + quantity },
       }
-      next = notice(next, `+${quantity} ${crop.name}: семена куплены`, 'success')
+      next = notice(next, `+${quantity} ${item.name}: семена куплены`, 'success')
       return withSave(next)
     }
 
     case 'SELL_PRODUCE': {
-      const crop = getCrop(action.cropId)
-      if (!crop) return state
-      const available = state.produce[crop.id] ?? 0
+      const item = getItem(action.itemId)
+      if (!item) return state
+      const available = state.produce[item.id] ?? 0
       const quantity =
         action.quantity === 'all' ? available : Math.min(available, Math.max(1, action.quantity ?? 1))
       if (quantity <= 0) return state
-      const earned = crop.sellPrice * quantity
+      const earned = sellPriceFor(item, getMap(state.activeMap)) * quantity
       let next = {
         ...state,
         coins: state.coins + earned,
-        produce: { ...state.produce, [crop.id]: available - quantity },
+        produce: { ...state.produce, [item.id]: available - quantity },
         stats: { ...state.stats, earned: state.stats.earned + earned },
       }
-      next = notice(next, `+${formatNumber(earned)} монет за ${crop.name}`, 'coin')
+      next = notice(next, `+${formatNumber(earned)} монет за ${item.name}`, 'coin')
       return withSave(next)
     }
 
     case 'SELL_ALL': {
       const produce = { ...state.produce }
+      const map = getMap(state.activeMap)
       let earned = 0
       let sold = 0
-      for (const crop of CROPS) {
-        const quantity = produce[crop.id] ?? 0
+      for (const item of [...CROPS, ...TREES]) {
+        const quantity = produce[item.id] ?? 0
         if (quantity <= 0) continue
-        earned += quantity * crop.sellPrice
+        earned += quantity * sellPriceFor(item, map)
         sold += quantity
-        produce[crop.id] = 0
+        produce[item.id] = 0
       }
       if (sold === 0) return state
       let next = {
@@ -356,6 +494,15 @@ function gameReducer(state, action) {
         'coin',
       )
       return withSave(next)
+    }
+
+    case 'SWITCH_MAP': {
+      if (!state.unlockedMaps.includes(action.mapId) || state.activeMap === action.mapId) return state
+      return withSave({
+        ...state,
+        activeMap: action.mapId,
+        effects: [],
+      })
     }
 
     case 'TOGGLE_AUTO_SELL': {
@@ -398,15 +545,17 @@ function gameReducer(state, action) {
       let next = state
       let harvested = false
 
+      // Авто-сборщик работает только с грядками: деревья собирают вручную.
       if (autoLevel > 0) {
-        for (const plot of state.plots) {
-          const current = next.plots.find((item) => item.id === plot.id)
+        const mapState = activeMapState(state)
+        for (const cell of mapState.plots) {
+          const current = activeMapState(next).plots.find((entry) => entry.id === cell.id)
           if (!current?.cropId || !isPlotReady(current, action.now)) continue
-          next = harvestPlot(next, current, action.now, action.random)
+          next = harvestCell(next, 'plot', current, action.now, action.random)
           harvested = true
           if (autoLevel > 1) {
-            const empty = next.plots.find((item) => item.id === plot.id)
-            next = plantPlot(next, empty, action.now)
+            const empty = activeMapState(next).plots.find((entry) => entry.id === cell.id)
+            next = plantCell(next, 'plot', empty, action.now)
           }
         }
       }
@@ -459,7 +608,6 @@ export function useGameEngine() {
     if (saveState(snapshot)) setLastSavedAt(Date.now())
   }, [])
 
-  // Единый тикер: абсолютные времена в грядках переживают сворачивание вкладки.
   useEffect(() => {
     const timer = window.setInterval(() => {
       const current = Date.now()
@@ -469,14 +617,12 @@ export function useGameEngine() {
     return () => window.clearInterval(timer)
   }, [])
 
-  // Сохранение после ключевых действий (счётчик инкрементируется в reducer).
   useEffect(() => {
     if (game.saveRevision === lastRevisionRef.current) return
     lastRevisionRef.current = game.saveRevision
     persist(game)
   }, [game, persist])
 
-  // Резервное автосохранение каждые 5 секунд.
   useEffect(() => {
     const timer = window.setInterval(() => persist(stateRef.current), AUTOSAVE_MS)
     return () => window.clearInterval(timer)
@@ -488,47 +634,53 @@ export function useGameEngine() {
     return () => window.removeEventListener('beforeunload', onUnload)
   }, [])
 
-  const interact = useCallback((plotId) => {
-    dispatch({ type: 'INTERACT', plotId, now: Date.now(), random: Math.random })
+  const interact = useCallback((target, slotId) => {
+    dispatch({ type: 'INTERACT', target, slotId, now: Date.now(), random: Math.random })
   }, [])
-
-  const selectCrop = useCallback((cropId) => dispatch({ type: 'SELECT_CROP', cropId }), [])
+  const selectSeed = useCallback((itemId) => dispatch({ type: 'SELECT_SEED', itemId }), [])
   const buySeed = useCallback(
-    (cropId, quantity = 1) => dispatch({ type: 'BUY_SEED', cropId, quantity }),
+    (itemId, quantity = 1) => dispatch({ type: 'BUY_SEED', itemId, quantity }),
     [],
   )
   const sellProduce = useCallback(
-    (cropId, quantity = 1) => dispatch({ type: 'SELL_PRODUCE', cropId, quantity }),
+    (itemId, quantity = 1) => dispatch({ type: 'SELL_PRODUCE', itemId, quantity }),
     [],
   )
   const sellAllProduce = useCallback(() => dispatch({ type: 'SELL_ALL' }), [])
   const toggleAutoSell = useCallback(() => dispatch({ type: 'TOGGLE_AUTO_SELL' }), [])
   const buyUpgrade = useCallback((upgradeId) => dispatch({ type: 'BUY_UPGRADE', upgradeId }), [])
+  const switchMap = useCallback((mapId) => dispatch({ type: 'SWITCH_MAP', mapId }), [])
   const resetGame = useCallback(() => dispatch({ type: 'RESET' }), [])
   const saveNow = useCallback(() => persist(stateRef.current), [persist])
 
-  const plots = useMemo(
-    () =>
-      game.plots.map((plot) => {
-        const crop = getCrop(plot.cropId)
-        const progress = getPlotProgress(plot, now)
-        return {
-          ...plot,
-          crop,
-          progress,
-          ready: Boolean(crop) && isPlotReady(plot, now),
-          remainingMs: crop ? getRemainingMs(plot, now) : 0,
-          stageIndex: crop ? getStageIndex(progress, crop.stages.length) : 0,
-        }
-      }),
-    [game.plots, now],
+  const mapConfig = getMap(game.activeMap)
+  const mapState = game.maps[game.activeMap]
+
+  const enrich = useCallback(
+    (cell) => {
+      const item = getItem(cell.cropId)
+      const progress = getPlotProgress(cell, now)
+      return {
+        ...cell,
+        item,
+        progress,
+        ready: Boolean(item) && isPlotReady(cell, now),
+        remainingMs: item ? getRemainingMs(cell, now) : 0,
+        stageIndex: item ? getStageIndex(progress, item.stages.length) : 0,
+      }
+    },
+    [now],
   )
 
+  const plots = useMemo(() => mapState.plots.map(enrich), [mapState.plots, enrich])
+  const treeSlots = useMemo(() => mapState.treeSlots.map(enrich), [mapState.treeSlots, enrich])
   const xpInfo = useMemo(() => getLevelInfo(game.level, game.xp), [game.level, game.xp])
+  const dayInfo = useMemo(() => getDayInfo(now, game.startedAt), [now, game.startedAt])
 
   return {
     game,
     plots,
+    treeSlots,
     effects: game.effects,
     now,
     coins: game.coins,
@@ -540,15 +692,20 @@ export function useGameEngine() {
     upgrades: game.upgrades,
     settings: game.settings,
     stats: game.stats,
-    selectedCrop: game.selectedCrop,
+    selectedSeed: game.selectedCrop,
+    activeMap: game.activeMap,
+    unlockedMaps: game.unlockedMaps,
+    mapConfig,
+    dayInfo,
     lastSavedAt,
     interact,
-    selectCrop,
+    selectSeed,
     buySeed,
     sellProduce,
     sellAllProduce,
     toggleAutoSell,
     buyUpgrade,
+    switchMap,
     resetGame,
     saveNow,
   }

@@ -1,59 +1,165 @@
-import { useRef } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { ContactShadows, OrbitControls, OrthographicCamera } from '@react-three/drei'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
+import { ContactShadows, OrbitControls, OrthographicCamera, Stars } from '@react-three/drei'
+import { Color } from 'three'
 import { MousePointer2, RotateCcw, Sparkles } from 'lucide-react'
 import FarmDecor from './scene/FarmDecor.jsx'
 import Plot3D from './scene/Plot3D.jsx'
+import TreeSlot3D from './scene/TreeSlot3D.jsx'
 
-const COLUMNS = 4
+function useViewport() {
+  const [size, setSize] = useState(() => ({
+    width: typeof window === 'undefined' ? 1440 : window.innerWidth,
+    height: typeof window === 'undefined' ? 900 : window.innerHeight,
+  }))
 
-const plotPosition = (id) => {
-  const column = id % COLUMNS
-  const row = Math.floor(id / COLUMNS)
-  return [(column - (COLUMNS - 1) / 2) * 2.25, 0, (row - 1) * 2.35]
+  useEffect(() => {
+    const onResize = () => setSize({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  return size
 }
 
-export default function FarmScene({ plots, effects, selectedCrop, onInteract }) {
-  const controls = useRef()
+/** Плавно меняет небо, свет и светила при переходе между днём и ночью. */
+function Atmosphere({ mapConfig, isNight }) {
+  const background = useRef()
+  const fog = useRef()
+  const ambient = useRef()
+  const hemisphere = useRef()
+  const sunLight = useRef()
+  const sunDisc = useRef()
+  const moonDisc = useRef()
+
+  const palette = useMemo(
+    () => ({
+      day: new Color(mapConfig.skyDay),
+      night: new Color(mapConfig.skyNight),
+    }),
+    [mapConfig.skyDay, mapConfig.skyNight],
+  )
+
+  useFrame((_, delta) => {
+    const k = 1 - Math.exp(-delta * 1.5)
+    if (background.current) background.current.lerp(isNight ? palette.night : palette.day, k)
+    if (background.current && fog.current) fog.current.color.copy(background.current)
+
+    const lerp = (current, target) => current + (target - current) * k
+    if (ambient.current) ambient.current.intensity = lerp(ambient.current.intensity, isNight ? 0.26 : 0.72)
+    if (hemisphere.current) {
+      hemisphere.current.intensity = lerp(hemisphere.current.intensity, isNight ? 0.22 : 0.75)
+    }
+    if (sunLight.current) sunLight.current.intensity = lerp(sunLight.current.intensity, isNight ? 0.3 : 1.75)
+    if (sunDisc.current) sunDisc.current.visible = !isNight
+    if (moonDisc.current) moonDisc.current.visible = isNight
+  })
 
   return (
-    <section className="absolute inset-0 overflow-hidden bg-[#dcefe3]">
+    <>
+      <color ref={background} attach="background" args={[mapConfig.skyDay]} />
+      <fog ref={fog} attach="fog" args={[mapConfig.skyDay, 30, 100]} />
+      <ambientLight ref={ambient} intensity={0.72} />
+      <hemisphereLight ref={hemisphere} args={['#e8f7dd', '#7a5b3c', 0.75]} />
+      <directionalLight
+        ref={sunLight}
+        castShadow
+        position={[9, 15, 7]}
+        intensity={1.75}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-16}
+        shadow-camera-right={16}
+        shadow-camera-top={16}
+        shadow-camera-bottom={-16}
+        shadow-bias={-0.0004}
+      />
+      <mesh ref={sunDisc} position={[13, 17, -14]}>
+        <sphereGeometry args={[1.3, 18, 14]} />
+        <meshBasicMaterial color="#fff3bd" toneMapped={false} />
+      </mesh>
+      <mesh ref={moonDisc} position={[-13, 17, -14]} visible={false}>
+        <sphereGeometry args={[1, 18, 14]} />
+        <meshBasicMaterial color="#f4f7ff" toneMapped={false} />
+      </mesh>
+      {isNight && <Stars radius={70} depth={40} count={1400} factor={4} saturation={0} fade speed={0.4} />}
+    </>
+  )
+}
+
+const plotPosition = (id, columns, rows) => {
+  const column = id % columns
+  const row = Math.floor(id / columns)
+  return [(column - (columns - 1) / 2) * 2.25, 0, (row - (rows - 1) / 2) * 2.35]
+}
+
+const treePosition = (id, total, z) => [(id - (total - 1) / 2) * 2.85, 0, z]
+
+export default function FarmScene({
+  plots,
+  treeSlots,
+  effects,
+  selectedSeed,
+  mapConfig,
+  dayInfo,
+  activeMap,
+  onInteract,
+}) {
+  const controls = useRef()
+  const viewport = useViewport()
+  const columns = mapConfig.columns
+  const rows = Math.ceil(mapConfig.plotCount / columns)
+  const treeZ = -(rows * 2.35) / 2 - 2
+  const zoom = Math.max(15, Math.min(44, Math.floor(Math.min(viewport.width / 20, viewport.height / 14))))
+  const night = !dayInfo.isDay
+
+  return (
+    <section className="absolute inset-0 overflow-hidden">
       <Canvas shadows dpr={[1, 1.75]} gl={{ antialias: true }}>
-        <color attach="background" args={['#dcefe3']} />
-        <fog attach="fog" args={['#dcefe3', 24, 48]} />
-
-        <OrthographicCamera makeDefault position={[11, 13, 11]} zoom={46} near={0.1} far={100} />
-        <ambientLight intensity={0.7} />
-        <hemisphereLight args={['#e8f7dd', '#7a5b3c', 0.75]} />
-        <directionalLight
-          castShadow
-          position={[9, 15, 7]}
-          intensity={1.75}
-          shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-14}
-          shadow-camera-right={14}
-          shadow-camera-top={14}
-          shadow-camera-bottom={-14}
-          shadow-bias={-0.0004}
+        <OrthographicCamera
+          key={activeMap}
+          makeDefault
+          position={[11, 13, 11]}
+          zoom={zoom}
+          near={0.1}
+          far={120}
         />
+        <Atmosphere mapConfig={mapConfig} isNight={night} />
 
-        <FarmDecor />
+        <FarmDecor
+          mapConfig={mapConfig}
+          columns={columns}
+          rows={rows}
+          isNight={night}
+        />
 
         {plots.map((plot) => (
           <Plot3D
-            key={plot.id}
+            key={`${activeMap}-plot-${plot.id}`}
             plot={plot}
-            position={plotPosition(plot.id)}
+            position={plotPosition(plot.id, columns, rows)}
+            mapId={activeMap}
             effects={effects}
-            selectedCrop={selectedCrop}
+            selectedSeed={selectedSeed}
+            onInteract={onInteract}
+          />
+        ))}
+
+        {treeSlots.map((slot) => (
+          <TreeSlot3D
+            key={`${activeMap}-tree-${slot.id}`}
+            slot={slot}
+            position={treePosition(slot.id, treeSlots.length, treeZ)}
+            mapId={activeMap}
+            effects={effects}
+            selectedSeed={selectedSeed}
             onInteract={onInteract}
           />
         ))}
 
         <ContactShadows
           position={[0, 0.09, 0]}
-          opacity={0.32}
-          scale={20}
+          opacity={night ? 0.22 : 0.32}
+          scale={24}
           blur={2.6}
           far={6}
           resolution={512}
@@ -61,13 +167,14 @@ export default function FarmScene({ plots, effects, selectedCrop, onInteract }) 
         />
 
         <OrbitControls
+          key={`controls-${activeMap}`}
           ref={controls}
           makeDefault
-          target={[0, 0.4, 0]}
+          target={[0, 0.4, -0.8]}
           enablePan={false}
           enableDamping
           dampingFactor={0.08}
-          minZoom={32}
+          minZoom={14}
           maxZoom={72}
           minPolarAngle={0.55}
           maxPolarAngle={1.15}
@@ -81,17 +188,17 @@ export default function FarmScene({ plots, effects, selectedCrop, onInteract }) 
           <button
             type="button"
             onClick={() => controls.current?.reset()}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/70 bg-white/85 px-2.5 py-2 text-[11px] font-black text-stone-600 shadow-lg backdrop-blur-xl transition hover:bg-white hover:text-stone-900"
+            className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-xl border border-white/70 bg-white/85 px-2.5 text-[11px] font-black text-stone-600 shadow-lg backdrop-blur-xl transition hover:bg-white hover:text-stone-900"
           >
             <RotateCcw className="size-3.5" /> Камера
           </button>
-          <p className="flex items-center gap-1.5 rounded-2xl bg-stone-900/60 px-2.5 py-2 text-[10px] font-bold text-white backdrop-blur-xl">
+          <p className="flex h-9 items-center gap-1.5 rounded-xl bg-stone-900/60 px-2.5 text-[10px] font-bold text-white backdrop-blur-xl">
             <MousePointer2 className="size-3.5" /> Клик — посадить/собрать · зажать — серия · колесо — зум
           </p>
         </div>
-        <p className="flex items-center gap-1.5 rounded-2xl bg-white/80 px-2.5 py-1.5 text-[10px] font-black text-stone-600 shadow-lg backdrop-blur-xl">
+        <p className="flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-1.5 text-[10px] font-black text-stone-600 shadow-lg backdrop-blur-xl">
           <Sparkles className="size-3.5 text-violet-500" />
-          Активное семя: {selectedCrop?.emoji ?? '🌱'} {selectedCrop?.name ?? '—'}
+          Активное семя: {selectedSeed?.emoji ?? '🌱'} {selectedSeed?.name ?? '—'}
         </p>
       </div>
     </section>

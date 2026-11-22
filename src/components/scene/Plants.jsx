@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { getTree } from '../../data/trees.js'
 
 const GREEN = '#4f9145'
 const DARK_GREEN = '#37743a'
@@ -188,6 +189,71 @@ export default function CropPlant({ cropId, progress, ready, phase = 0 }) {
   return (
     <group ref={group} position={[0, 0.34, 0]} scale={scale}>
       {models[cropId] ?? <Wheat />}
+    </group>
+  )
+}
+
+/**
+ * Плодовое дерево: от крошечного саженца до большого дерева с плодами.
+ * Растёт медленнее культур, поэтому стадии видны особенно хорошо.
+ */
+export function TreePlant({ treeId, progress = 0, ready = false, phase = 0 }) {
+  const group = useRef()
+  const tree = getTree(treeId) ?? getTree('appleTree')
+  const grown = Math.min(1, Math.max(0, progress))
+  const fruit = Math.min(1, Math.max(0, (progress - 0.6) / 0.35))
+  const scale = 0.16 + grown * 0.84
+
+  useFrame(({ clock }) => {
+    if (!group.current) return
+    const t = clock.elapsedTime
+    group.current.rotation.z = Math.sin(t * 0.85 + phase) * (ready ? 0.04 : 0.02)
+    group.current.rotation.x = Math.cos(t * 0.7 + phase) * 0.015
+  })
+
+  const canopy = tree.canopyColor
+  const fruitColor = tree.fruitColor
+  const fruitSpots = [
+    [0.42, 1.65, 0.42],
+    [-0.48, 1.82, 0.24],
+    [0.16, 2.05, -0.44],
+    [-0.2, 1.48, -0.42],
+    [0.62, 2.02, -0.08],
+  ]
+
+  return (
+    <group ref={group} position={[0, 0.32, 0]} scale={scale}>
+      <mesh position={[0, 0.72, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.2, 1.45, 8]} />
+        <meshStandardMaterial color="#815634" roughness={1} />
+      </mesh>
+      <mesh position={[0.3, 1.2, 0]} rotation={[0, 0, -0.55]} castShadow>
+        <cylinderGeometry args={[0.05, 0.09, 0.75, 6]} />
+        <meshStandardMaterial color="#8a5d38" roughness={1} />
+      </mesh>
+      <mesh position={[-0.32, 1.35, -0.08]} rotation={[0, 0, 0.6]} castShadow>
+        <cylinderGeometry args={[0.045, 0.08, 0.7, 6]} />
+        <meshStandardMaterial color="#8a5d38" roughness={1} />
+      </mesh>
+      <mesh position={[0, 1.78, 0]} castShadow>
+        <icosahedronGeometry args={[0.82, 1]} />
+        <meshStandardMaterial color={canopy} roughness={0.9} flatShading />
+      </mesh>
+      <mesh position={[0.5, 2.08, 0.12]} castShadow>
+        <icosahedronGeometry args={[0.52, 1]} />
+        <meshStandardMaterial color={canopy} roughness={0.9} flatShading />
+      </mesh>
+      <mesh position={[-0.46, 1.96, -0.18]} castShadow>
+        <icosahedronGeometry args={[0.46, 1]} />
+        <meshStandardMaterial color={canopy} roughness={0.9} flatShading />
+      </mesh>
+      {fruit > 0 &&
+        fruitSpots.map((position, index) => (
+          <mesh key={index} position={position} scale={Math.max(0.25, fruit)} castShadow>
+            <sphereGeometry args={[0.14, 10, 8]} />
+            <meshStandardMaterial color={fruitColor} roughness={0.45} />
+          </mesh>
+        ))}
     </group>
   )
 }
