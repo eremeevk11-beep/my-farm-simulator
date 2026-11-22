@@ -1,16 +1,53 @@
-# React + Vite
+# 🌱 Уютная ферма 3D
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Браузерная 3D-игра о ферме на React + Vite + Three.js (`@react-three/fiber`, `@react-three/drei`) + Tailwind CSS + Lucide Icons. Игровая логика полностью отделена от сцены и интерфейса.
 
-Currently, two official plugins are available:
+## Что внутри
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Изометрическая 3D-ферма: земля, забор, амбар, деревья, камни, тени и мягкий свет.
+- 12 объёмных грядок (6 открыты сразу, 6 покупаются). Клик по грядке сажает/собирает, зажатие — серия действий.
+- Процедурные 3D-модели 6 культур: пшеница, морковь, томаты, клубника, тыква и золотой арбуз. Растения растут, меняют стадии и покрываются плодами по мере созревания.
+- Эффекты: всплывающие числа над грядками, взрыв монет, искры на спелых растениях, плавные полосы роста.
+- Камера: колесо — зум, перетаскивание — лёгкий поворот, кнопка «Камера» — сброс вида.
+- Сохранённая с 2D-версии логика: магазин семян, амбар, авто-продажа, XP, уровни, очки навыков, 4 улучшения (включая авто-сборщик).
+- Автосохранение в `localStorage` каждые 5 секунд, после действий и при закрытии вкладки; сброс прогресса в настройках.
 
-## React Compiler
+## Запуск
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm install
+npm run dev
+```
 
-## Expanding the Oxlint configuration
+Проверки:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```bash
+npm run lint
+npm run build
+```
+
+## Архитектура
+
+```text
+src/
+├── data/
+│   ├── crops.js            # баланс культур и стадии роста
+│   └── upgrades.js         # улучшения, формулы стоимости и эффектов
+├── game/
+│   ├── constants.js        # константы тикера, сохранения и поля
+│   ├── plots.js            # чистые расчёты прогресса грядки
+│   └── progression.js      # пороги XP и повышение уровня
+├── hooks/
+│   └── useGameEngine.js    # состояние, reducer, тикер, localStorage, действия
+├── components/
+│   ├── FarmScene.jsx       # Canvas, камера, свет, HUD-оверлей
+│   ├── scene/              # 3D-сущности: грядка, растения, декор, частицы
+│   ├── HeaderStats.jsx
+│   ├── ShopPanel.jsx
+│   ├── SkillsModal.jsx
+│   ├── SettingsModal.jsx
+│   └── ToastStack.jsx
+└── utils/format.js
+```
+
+React-компоненты сцены не содержат игровых правил: они получают готовые данные о грядках из `useGameEngine` и вызывают переданные обработчики. Старые сохранения (`cozy-farm-save-v1`) продолжают работать без миграции.
