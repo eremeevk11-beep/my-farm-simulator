@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, OrthographicCamera } from '@react-three/drei'
-import { Compass, MousePointer2, RotateCcw, Sparkles } from 'lucide-react'
+import { MousePointer2, RotateCcw, Sparkles } from 'lucide-react'
 import FarmDecor from './scene/FarmDecor.jsx'
 import Plot3D from './scene/Plot3D.jsx'
 
@@ -15,11 +15,9 @@ const plotPosition = (id) => {
 
 export default function FarmScene({ plots, effects, selectedCrop, onInteract }) {
   const controls = useRef()
-  const unlocked = plots.filter((plot) => plot.unlocked).length
-  const ready = plots.filter((plot) => plot.ready).length
 
   return (
-    <section className="relative h-[58vh] min-h-[440px] overflow-hidden rounded-3xl border border-white/80 bg-[#dcefe3] shadow-[0_18px_45px_-28px_rgba(64,82,52,0.4)] lg:h-[calc(100vh-190px)] lg:min-h-[520px]">
+    <section className="absolute inset-0 overflow-hidden bg-[#dcefe3]">
       <Canvas shadows dpr={[1, 1.75]} gl={{ antialias: true }}>
         <color attach="background" args={['#dcefe3']} />
         <fog attach="fog" args={['#dcefe3', 24, 48]} />
@@ -78,30 +76,20 @@ export default function FarmScene({ plots, effects, selectedCrop, onInteract }) 
         />
       </Canvas>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-4">
-        <div className="rounded-2xl border border-white/70 bg-white/80 px-3 py-2 shadow-sm backdrop-blur">
-          <h2 className="flex items-center gap-1.5 text-sm font-black text-stone-800">
-            <Compass className="size-4 text-emerald-600" /> Ферма 3D
-          </h2>
-          <p className="mt-0.5 text-[11px] font-bold text-stone-500">
-            Грядок открыто: {unlocked}/{plots.length}
-            {ready > 0 && <span className="ml-2 text-emerald-600">· готово {ready}</span>}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100vw-1.5rem)] flex-col items-start gap-2 sm:bottom-4 sm:left-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => controls.current?.reset()}
+            className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/70 bg-white/85 px-2.5 py-2 text-[11px] font-black text-stone-600 shadow-lg backdrop-blur-xl transition hover:bg-white hover:text-stone-900"
+          >
+            <RotateCcw className="size-3.5" /> Камера
+          </button>
+          <p className="flex items-center gap-1.5 rounded-2xl bg-stone-900/60 px-2.5 py-2 text-[10px] font-bold text-white backdrop-blur-xl">
+            <MousePointer2 className="size-3.5" /> Клик — посадить/собрать · зажать — серия · колесо — зум
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => controls.current?.reset()}
-          className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/70 bg-white/85 px-3 py-2 text-[11px] font-black text-stone-600 shadow-sm backdrop-blur transition hover:bg-white hover:text-stone-900"
-        >
-          <RotateCcw className="size-3.5" /> Камера
-        </button>
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-3 sm:p-4">
-        <p className="flex items-center gap-1.5 rounded-2xl bg-stone-900/60 px-3 py-2 text-[10px] font-bold text-white backdrop-blur">
-          <MousePointer2 className="size-3.5" /> Клик — посадить/собрать · зажать — серия · колесо — зум
-        </p>
-        <p className="flex items-center gap-1.5 rounded-2xl bg-white/80 px-3 py-2 text-[10px] font-black text-stone-600 backdrop-blur">
+        <p className="flex items-center gap-1.5 rounded-2xl bg-white/80 px-2.5 py-1.5 text-[10px] font-black text-stone-600 shadow-lg backdrop-blur-xl">
           <Sparkles className="size-3.5 text-violet-500" />
           Активное семя: {selectedCrop?.emoji ?? '🌱'} {selectedCrop?.name ?? '—'}
         </p>

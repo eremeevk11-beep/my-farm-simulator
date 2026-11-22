@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Archive, Coins, Lock, ShoppingBasket, Sprout, Timer, TrendingUp } from 'lucide-react'
+import { Archive, ChevronRight, Coins, Lock, ShoppingBasket, Sprout, Timer, TrendingUp } from 'lucide-react'
 import { CROPS, SEED_PACK_SIZES } from '../data/crops.js'
 import { cropDurationMs } from '../data/upgrades.js'
 import { formatDuration, formatNumber, plural } from '../utils/format.js'
@@ -96,7 +96,7 @@ function BarnTab({ produce, coins, autoSell, onSell, onSellAll, onToggleAutoSell
   )
 
   return (
-    <div className="space-y-3">
+    <div className="scrollbar-thin flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
       <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-3">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -199,11 +199,41 @@ export default function ShopPanel({
 }) {
   const [tab, setTab] = useState('seeds')
   const [pack, setPack] = useState(1)
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 640,
+  )
   const activeCrop = CROPS.find((crop) => crop.id === selectedCropId)
 
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        onClick={() => setCollapsed(false)}
+        className="pointer-events-auto absolute bottom-3 right-3 z-30 flex items-center gap-2 rounded-2xl border border-white/70 bg-white/90 px-3 py-2.5 text-xs font-black text-stone-700 shadow-xl backdrop-blur-xl transition hover:bg-white sm:bottom-4 sm:right-4"
+      >
+        <ShoppingBasket className="size-4 text-emerald-600" /> Магазин / Амбар
+      </button>
+    )
+  }
+
   return (
-    <aside className="flex min-h-0 flex-col rounded-3xl border border-white/80 bg-white/70 p-4 shadow-[0_18px_45px_-28px_rgba(64,82,52,0.4)] backdrop-blur sm:p-5">
-      <div className="mb-4 flex rounded-2xl bg-stone-100/80 p-1">
+    <aside className="pointer-events-auto absolute bottom-3 right-3 z-30 flex h-[48vh] w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/70 bg-white/85 shadow-2xl backdrop-blur-xl sm:bottom-4 sm:right-4 sm:top-20 sm:h-auto">
+      <div className="flex items-center justify-between border-b border-stone-100 px-3 py-2">
+        <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">
+          Панель фермера
+        </p>
+        <button
+          type="button"
+          onClick={() => setCollapsed(true)}
+          aria-label="Свернуть панель"
+          className="grid size-7 place-items-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+        >
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
+        <div className="mb-3 flex rounded-2xl bg-stone-100/80 p-1">
         <button
           type="button"
           onClick={() => setTab('seeds')}
@@ -222,7 +252,7 @@ export default function ShopPanel({
         >
           <Archive className="size-4" /> Амбар
         </button>
-      </div>
+        </div>
 
       {tab === 'seeds' ? (
         <>
@@ -248,7 +278,7 @@ export default function ShopPanel({
               ))}
             </div>
           </div>
-          <div className="scrollbar-thin max-h-[54vh] space-y-2 overflow-y-auto pr-1">
+          <div className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {CROPS.map((crop) => (
               <SeedCard
                 key={crop.id}
@@ -278,6 +308,7 @@ export default function ShopPanel({
           onToggleAutoSell={onToggleAutoSell}
         />
       )}
+      </div>
     </aside>
   )
 }
