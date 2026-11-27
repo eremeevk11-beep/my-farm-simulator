@@ -18,6 +18,14 @@ import {
   xpMultiplier,
 } from '../data/upgrades.js'
 import { AUTOSAVE_MS, EFFECT_LIFETIME_MS, SAVE_KEY, SAVE_VERSION, TICK_MS } from '../game/constants.js'
+import {
+  downloadCurrent,
+  downloadSlot,
+  listSlots,
+  readSlot,
+  serializeState,
+  writeSlot,
+} from '../game/saveSlots.js'
 import { getRemainingMs, getPlotProgress, getStageIndex, isPlotReady } from '../game/plots.js'
 import { computeReadyAt, getDayInfo } from '../game/time.js'
 import { applyXp, getLevelInfo } from '../game/progression.js'
@@ -203,14 +211,7 @@ function loadState() {
 function saveState(state) {
   if (typeof window === 'undefined') return false
   try {
-    const persisted = { ...state }
-    delete persisted.effects
-    delete persisted.effectSeq
-    delete persisted.saveRevision
-    window.localStorage.setItem(
-      SAVE_KEY,
-      JSON.stringify({ ...persisted, version: SAVE_VERSION, savedAt: Date.now() }),
-    )
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(serializeState(state)))
     return true
   } catch {
     return false
@@ -574,10 +575,29 @@ function gameReducer(state, action) {
       return harvested ? withSave(next) : next
     }
 
+    case 'LOAD_GAME': {
+      const loaded = normalizeState(action.state ?? {})
+      return withSave({
+        ...loaded,
+        saveRevision: state.saveRevision,
+        effectSeq: 1,
+        effects: [
+          {
+            id: 1,
+            plotId: null,
+            text: `Сохранение из слота ${action.slotIndex + 1} загружено`,
+            kind: 'info',
+            createdAt: action.now,
+          },
+        ],
+      })
+    }
+
     case 'RESET': {
       const fresh = createInitialState()
       return withSave({
         ...fresh,
+        saveRevision: state.saveRevision,
         effectSeq: 1,
         effects: [
           {
@@ -600,6 +620,7 @@ export function useGameEngine() {
   const [game, dispatch] = useReducer(gameReducer, undefined, loadState)
   const [now, setNow] = useState(() => Date.now())
   const [lastSavedAt, setLastSavedAt] = useState(null)
+  const [slots, setSlots] = useState(() => listSlots())
   const stateRef = useRef(game)
   const lastRevisionRef = useRef(game.saveRevision)
 
@@ -656,6 +677,33 @@ export function useGameEngine() {
   const resetGame = useCallback(() => dispatch({ type: 'RESET' }), [])
   const saveNow = useCallback(() => persist(stateRef.current), [persist])
 
+  const refreshSlots = useCallback(() => setSlots(listSlots()), [])
+
+  const saveToSlot = useCallback(
+    (index) => {
+      const snapshot = stateRef.current
+      const day = getDayInfo(Date.now(), snapshot.startedAt).day
+      const savedAt = writeSlot(index, snapshot, { day })
+      refreshSlots()
+      return Boolean(savedAt)
+    },
+    [refreshSlots],
+  )
+
+  const loadFromSlot = useCallback(
+    (index) => {
+      const entry = readSlot(index)
+      if (!entry) return false
+      dispatch({ type: 'LOAD_GAME', state: entry, slotIndex: index, now: Date.now() })
+      refreshSlots()
+      return true
+    },
+    [refreshSlots],
+  )
+
+  const downloadSlotJson = useCallback((index) => downloadSlot(index), [])
+  const downloadCurrentJson = useCallback(() => downloadCurrent(stateRef.current), [])
+
   const mapConfig = getMap(game.activeMap)
   const mapState = game.maps[game.activeMap]
 
@@ -701,6 +749,7 @@ export function useGameEngine() {
     mapConfig,
     dayInfo,
     lastSavedAt,
+    slots,
     interact,
     selectSeed,
     buySeed,
@@ -711,5 +760,10 @@ export function useGameEngine() {
     switchMap,
     resetGame,
     saveNow,
+    refreshSlots,
+    saveToSlot,
+    loadFromSlot,
+    downloadSlot: downloadSlotJson,
+    downloadCurrent: downloadCurrentJson,
   }
 }

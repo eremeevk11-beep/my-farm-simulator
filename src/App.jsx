@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getItem } from './data/items.js'
+import { hasAutosave } from './game/saveSlots.js'
 import { useGameEngine } from './hooks/useGameEngine.js'
 import FarmScene from './components/FarmScene.jsx'
 import HeaderStats from './components/HeaderStats.jsx'
+import MainMenu from './components/MainMenu.jsx'
 import SettingsModal from './components/SettingsModal.jsx'
 import ShopPanel from './components/ShopPanel.jsx'
 import SkillsModal from './components/SkillsModal.jsx'
@@ -12,6 +14,29 @@ export default function App() {
   const game = useGameEngine()
   const [skillsOpen, setSkillsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(() => !hasAutosave())
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      // Модальные окна сами закрываются по Esc и не должны закрывать меню под собой.
+      if (skillsOpen || settingsOpen) return
+      setMenuOpen((open) => !open)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [skillsOpen, settingsOpen])
+
+  const startNewGame = () => {
+    game.resetGame()
+    setMenuOpen(false)
+  }
+
+  const loadSlot = (index) => {
+    const loaded = game.loadFromSlot(index)
+    if (loaded) setMenuOpen(false)
+    return loaded
+  }
 
   const farmInfo = {
     unlocked: game.plots.filter((plot) => plot.unlocked).length,
@@ -68,6 +93,20 @@ export default function App() {
         onSellAll={game.sellAllProduce}
         onToggleAutoSell={game.toggleAutoSell}
       />
+
+      {menuOpen && (
+        <MainMenu
+          open
+          slots={game.slots}
+          onClose={() => setMenuOpen(false)}
+          onNewGame={startNewGame}
+          onSaveSlot={game.saveToSlot}
+          onLoadSlot={loadSlot}
+          onDownloadSlot={game.downloadSlot}
+          onDownloadCurrent={game.downloadCurrent}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+      )}
 
       <SkillsModal
         open={skillsOpen}
