@@ -14,6 +14,8 @@ export function getDayInfo(now, startedAt = GAME_EPOCH) {
   const hour = Math.floor(hourFloat)
   const minute = Math.floor((hourFloat - hour) * 60)
   const isDay = offset < HALF_DAY_MS
+  // Прогресс 12-часового циферблата: 0 в полдень/полночь, 1 перед сбросом.
+  const clockProgress = (hourFloat % 12) / 12
 
   return {
     day,
@@ -21,6 +23,7 @@ export function getDayInfo(now, startedAt = GAME_EPOCH) {
     minute,
     isDay,
     phase: isDay ? 'day' : 'night',
+    clockProgress,
   }
 }
 

@@ -102,7 +102,7 @@ button:disabled {
   }
 }
 
-/* Рамка-циферблат: яркий штрих стартует строго на 12 часах и идёт по часовой стрелке. */
+/* Рамка-циферблат: заполнение растёт от 12 часов до текущего момента и сбрасывается после полного оборота. */
 .clock-border {
   position: relative;
 }
@@ -114,10 +114,9 @@ button:disabled {
   border-radius: inherit;
   padding: 2px;
   background: conic-gradient(
-    from var(--clock-angle),
-    var(--clock-color, #f59e0b) 0deg 8deg,
-    color-mix(in srgb, var(--clock-color, #f59e0b) 35%, transparent) 18deg,
-    transparent 28deg 360deg
+    from 0deg,
+    var(--clock-color, #f59e0b) 0deg var(--clock-angle),
+    color-mix(in srgb, var(--clock-color, #f59e0b) 16%, transparent) var(--clock-angle) 360deg
   );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -129,6 +128,7 @@ button:disabled {
   mask-composite: exclude;
   pointer-events: none;
   animation: clock-border var(--clock-duration, 240s) linear infinite;
+  animation-delay: var(--clock-delay, 0ms);
 }
 
 .scrollbar-thin {

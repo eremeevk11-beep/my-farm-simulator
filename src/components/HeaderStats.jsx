@@ -1,6 +1,10 @@
-import { Coins, Lock, Moon, Settings2, Sparkles, Sprout, Sun } from 'lucide-react'
+import { Coins, Info, Lock, Moon, Settings2, Sparkles, Sprout, Sun } from 'lucide-react'
 import { MAPS } from '../data/maps.js'
-import { HALF_DAY_MS } from '../game/time.js'
+import {
+  DAY_GROWTH_FACTOR,
+  HALF_DAY_MS,
+  NIGHT_GROWTH_FACTOR,
+} from '../game/time.js'
 import SeedInventory from './SeedInventory.jsx'
 import { formatNumber } from '../utils/format.js'
 
@@ -23,6 +27,9 @@ export default function HeaderStats({
   onOpenSettings,
   onSwitchMap,
 }) {
+  const growthFactor = dayInfo.isDay ? DAY_GROWTH_FACTOR : NIGHT_GROWTH_FACTOR
+  const growthHint = `${dayInfo.isDay ? 'Днём' : 'Ночью'} рост ×${growthFactor}`
+
   return (
     <div className="pointer-events-auto absolute left-3 right-3 top-3 z-30 flex flex-wrap items-center gap-2 sm:left-4 sm:right-auto sm:top-4">
       <div className={`${pill} gap-1.5 border-amber-200/80 bg-amber-50/95 px-2.5`}>
@@ -66,6 +73,7 @@ export default function HeaderStats({
         className={`${pill} clock-border gap-1.5 px-2.5`}
         style={{
           '--clock-duration': `${HALF_DAY_MS}ms`,
+          '--clock-delay': `${Math.round(-dayInfo.clockProgress * HALF_DAY_MS)}ms`,
           '--clock-color': dayInfo.isDay ? '#f59e0b' : '#818cf8',
         }}
         title={`${dayInfo.isDay ? 'День' : 'Ночь'} ${dayInfo.day}`}
@@ -79,11 +87,14 @@ export default function HeaderStats({
           {dayInfo.isDay ? 'День' : 'Ночь'}{' '}
           <span className="inline-block w-5 text-right tabular-nums">{dayInfo.day}</span>
         </span>
-        {dayInfo.isDay ? null : (
-          <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[9px] font-black text-indigo-600">
-            рост ×0.55
-          </span>
-        )}
+        <span
+          className="grid size-4 place-items-center rounded-full text-stone-400"
+          title={growthHint}
+          aria-label={growthHint}
+          role="img"
+        >
+          <Info className="size-3.5" />
+        </span>
       </div>
 
       {farmInfo && (
