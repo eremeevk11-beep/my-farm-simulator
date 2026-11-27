@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getItem } from './data/items.js'
 import { hasAutosave } from './game/saveSlots.js'
+import useBackgroundMusic from './hooks/useBackgroundMusic.js'
 import { useGameEngine } from './hooks/useGameEngine.js'
 import FarmScene from './components/FarmScene.jsx'
 import HeaderStats from './components/HeaderStats.jsx'
@@ -12,6 +13,7 @@ import ToastStack from './components/ToastStack.jsx'
 
 export default function App() {
   const game = useGameEngine()
+  const { musicEnabled, setMusicEnabled } = useBackgroundMusic()
   const [skillsOpen, setSkillsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(() => !hasAutosave())
@@ -128,6 +130,8 @@ export default function App() {
         onSaveNow={game.saveNow}
         lastSavedAt={game.lastSavedAt}
         stats={game.stats}
+        musicEnabled={musicEnabled}
+        onSetMusicEnabled={setMusicEnabled}
       />
     </div>
   )

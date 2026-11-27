@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Coins, HardDriveDownload, RotateCcw, Save, Sprout, X } from 'lucide-react'
+import { Coins, HardDriveDownload, Music2, RotateCcw, Save, Sprout, Volume2, VolumeX, X } from 'lucide-react'
 import { formatNumber } from '../utils/format.js'
 
 export default function SettingsModal({
@@ -9,6 +9,8 @@ export default function SettingsModal({
   onSaveNow,
   lastSavedAt,
   stats,
+  musicEnabled,
+  onSetMusicEnabled,
 }) {
   const [confirming, setConfirming] = useState(false)
 
@@ -43,7 +45,7 @@ export default function SettingsModal({
         if (event.target === event.currentTarget) close()
       }}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-white bg-cream-50 shadow-2xl">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-white bg-cream-50 shadow-2xl">
         <div className="flex items-center justify-between border-b border-stone-100 bg-white/80 px-5 py-4">
           <h2 className="flex items-center gap-2 text-lg font-black text-stone-800">
             <HardDriveDownload className="size-5 text-emerald-600" /> Настройки
@@ -74,6 +76,52 @@ export default function SettingsModal({
             >
               <Save className="size-3.5" /> Сохранить сейчас
             </button>
+          </div>
+
+          <div className="rounded-2xl border border-stone-100 bg-white p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-stone-400">
+                <Music2 className="size-4 text-violet-500" /> Музыка
+              </p>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                  musicEnabled
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-stone-100 text-stone-500'
+                }`}
+              >
+                {musicEnabled ? 'Вкл' : 'Выкл'}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] font-semibold text-stone-400">
+              Спокойная фоновая мелодия играет во время игры.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={!musicEnabled}
+                onClick={() => onSetMusicEnabled(false)}
+                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition active:scale-[0.98] ${
+                  musicEnabled
+                    ? 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+                    : 'bg-stone-800 text-white'
+                }`}
+              >
+                <VolumeX className="size-3.5" /> Выкл
+              </button>
+              <button
+                type="button"
+                aria-pressed={musicEnabled}
+                onClick={() => onSetMusicEnabled(true)}
+                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition active:scale-[0.98] ${
+                  musicEnabled
+                    ? 'bg-emerald-500 text-white hover:bg-emerald-600'
+                    : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+                }`}
+              >
+                <Volume2 className="size-3.5" /> Вкл
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 text-center">
