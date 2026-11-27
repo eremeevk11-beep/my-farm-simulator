@@ -8,10 +8,14 @@ import {
   FolderOpen,
   Lock,
   Map,
+  Music2,
   PlusCircle,
+  RotateCcw,
   Save,
   Settings2,
   Sprout,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { MAPS } from '../data/maps.js'
@@ -52,6 +56,133 @@ function MenuButton({ icon: Icon, label, hint, accent = 'emerald', onClick }) {
       </span>
       <ChevronRight className="size-4 shrink-0 text-white/30" />
     </button>
+  )
+}
+
+function SettingsView({
+  lastSavedAt,
+  stats = {},
+  musicEnabled,
+  onSetMusicEnabled,
+  onSaveNow,
+  onSaved,
+  onResetGame,
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const savedTime = lastSavedAt
+    ? new Date(lastSavedAt).toLocaleTimeString('ru-RU', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : 'ещё не было'
+
+  const secondaryButton = 'bg-white/10 text-white/60 hover:bg-white/20 hover:text-white'
+
+  return (
+    <div className="space-y-3">
+      <section className="rounded-2xl border border-white/10 bg-white/10 p-4">
+        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/40">
+          Сохранение
+        </p>
+        <p className="mt-1 text-xs font-bold text-white/80">
+          Автосохранение каждые 5 секунд и после действий.
+        </p>
+        <p className="mt-0.5 text-[11px] font-semibold text-white/45">
+          Последнее сохранение: {savedTime}
+        </p>
+        <button
+          type="button"
+          onClick={() => onSaved?.(onSaveNow?.())}
+          className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/90 px-3 py-2 text-xs font-black text-white transition hover:bg-emerald-400 active:scale-[0.98]"
+        >
+          <Save className="size-3.5" /> Сохранить сейчас
+        </button>
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-white/10 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-white/40">
+            <Music2 className="size-4 text-violet-300" /> Музыка
+          </p>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+              musicEnabled ? 'bg-emerald-400/20 text-emerald-200' : 'bg-white/10 text-white/50'
+            }`}
+          >
+            {musicEnabled ? 'Вкл' : 'Выкл'}
+          </span>
+        </div>
+        <p className="mt-1 text-[11px] font-semibold text-white/45">
+          Спокойная фоновая мелодия играет во время игры.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            aria-pressed={!musicEnabled}
+            onClick={() => onSetMusicEnabled?.(false)}
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition active:scale-[0.98] ${
+              musicEnabled ? secondaryButton : 'bg-white/85 text-stone-900 hover:bg-white'
+            }`}
+          >
+            <VolumeX className="size-3.5" /> Выкл
+          </button>
+          <button
+            type="button"
+            aria-pressed={musicEnabled}
+            onClick={() => onSetMusicEnabled?.(true)}
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition active:scale-[0.98] ${
+              musicEnabled ? 'bg-emerald-500 text-white hover:bg-emerald-400' : secondaryButton
+            }`}
+          >
+            <Volume2 className="size-3.5" /> Вкл
+          </button>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-2xl border border-white/10 bg-white/10 p-2.5">
+          <Sprout className="mx-auto size-4 text-emerald-300" />
+          <p className="mt-1 text-sm font-black text-white">{formatNumber(stats.planted ?? 0)}</p>
+          <p className="text-[10px] font-bold text-white/45">посажено</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-white/10 p-2.5">
+          <Coins className="mx-auto size-4 text-amber-300" />
+          <p className="mt-1 text-sm font-black text-white">{formatNumber(stats.earned ?? 0)}</p>
+          <p className="text-[10px] font-bold text-white/45">заработано</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-white/10 p-2.5">
+          <RotateCcw className="mx-auto size-4 text-violet-300" />
+          <p className="mt-1 text-sm font-black text-white">{formatNumber(stats.harvested ?? 0)}</p>
+          <p className="text-[10px] font-bold text-white/45">собрано</p>
+        </div>
+      </div>
+
+      <section className="rounded-2xl border-2 border-dashed border-rose-300/25 bg-rose-400/10 p-4">
+        <p className="text-sm font-black text-rose-200">Сбросить прогресс</p>
+        <p className="mt-0.5 text-[11px] font-semibold text-rose-200/70">
+          Монеты, грядки, навыки и инвентарь будут удалены безвозвратно.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            if (!confirming) {
+              setConfirming(true)
+              return
+            }
+            setConfirming(false)
+            onResetGame?.()
+          }}
+          className={`mt-3 w-full rounded-xl py-2 text-xs font-black text-white transition active:scale-[0.98] ${
+            confirming
+              ? 'bg-rose-500 hover:bg-rose-400'
+              : 'bg-white/10 text-rose-200 ring-1 ring-rose-300/30 hover:bg-white/20'
+          }`}
+        >
+          {confirming ? 'Точно? Удалить прогресс' : 'Сбросить прогресс'}
+        </button>
+      </section>
+    </div>
   )
 }
 
@@ -166,11 +297,16 @@ export default function MainMenu({
   onLoadSlot,
   onDownloadSlot,
   onDownloadCurrent,
-  onOpenSettings,
   level = 1,
   activeMap = MAPS[0].id,
   unlockedMaps = [],
   onSelectMap,
+  lastSavedAt,
+  stats,
+  musicEnabled,
+  onSetMusicEnabled,
+  onSaveNow,
+  onResetGame,
 }) {
   const [view, setView] = useState('main')
   const [confirmNew, setConfirmNew] = useState(false)
@@ -180,14 +316,17 @@ export default function MainMenu({
 
   const isSlots = view === 'save' || view === 'load'
   const isChapters = view === 'chapters'
-  const hasSubView = isSlots || isChapters
+  const isSettings = view === 'settings'
+  const hasSubView = isSlots || isChapters || isSettings
   const title = isChapters
     ? 'Выбрать главу'
-    : isSlots
-      ? view === 'save'
-        ? 'Сохранить игру'
-        : 'Загрузить игру'
-      : 'Главное меню'
+    : isSettings
+      ? 'Настройки'
+      : isSlots
+        ? view === 'save'
+          ? 'Сохранить игру'
+          : 'Загрузить игру'
+        : 'Главное меню'
 
   const handleSave = (index) => {
     const ok = onSaveSlot(index)
@@ -231,7 +370,9 @@ export default function MainMenu({
                 Уютная ферма
               </p>
               <h1 className="mt-0.5 flex items-center gap-2 truncate text-2xl font-black tracking-tight">
-                {isChapters ? (
+                {isSettings ? (
+                  <Settings2 className="size-6 shrink-0 text-violet-300" />
+                ) : isChapters ? (
                   <Map className="size-6 shrink-0 text-emerald-300" />
                 ) : isSlots ? (
                   view === 'save' ? (
@@ -300,6 +441,20 @@ export default function MainMenu({
                 })}
               </div>
             </div>
+          ) : isSettings ? (
+            <SettingsView
+              lastSavedAt={lastSavedAt}
+              stats={stats}
+              musicEnabled={musicEnabled}
+              onSetMusicEnabled={onSetMusicEnabled}
+              onSaveNow={onSaveNow}
+              onSaved={(ok) => setMessage(ok ? 'Сохранено' : 'Не удалось сохранить')}
+              onResetGame={() => {
+                onResetGame?.()
+                setView('main')
+                setMessage('Прогресс сброшен')
+              }}
+            />
           ) : (
             <div className="space-y-2">
               <MenuButton
@@ -353,7 +508,10 @@ export default function MainMenu({
                 accent="violet"
                 label="Настройки"
                 hint="Автосохранение, статистика, сброс"
-                onClick={onOpenSettings}
+                onClick={() => {
+                  setView('settings')
+                  setMessage('')
+                }}
               />
             </div>
           )}

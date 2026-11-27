@@ -6,7 +6,6 @@ import { useGameEngine } from './hooks/useGameEngine.js'
 import FarmScene from './components/FarmScene.jsx'
 import HeaderStats from './components/HeaderStats.jsx'
 import MainMenu from './components/MainMenu.jsx'
-import SettingsModal from './components/SettingsModal.jsx'
 import ShopPanel from './components/ShopPanel.jsx'
 import SkillsModal from './components/SkillsModal.jsx'
 import ToastStack from './components/ToastStack.jsx'
@@ -15,19 +14,18 @@ export default function App() {
   const game = useGameEngine()
   const { musicEnabled, setMusicEnabled } = useBackgroundMusic()
   const [skillsOpen, setSkillsOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(() => !hasAutosave())
 
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return
-      // Модальные окна сами закрываются по Esc и не должны закрывать меню под собой.
-      if (skillsOpen || settingsOpen) return
+      // Навыки сами закрываются по Esc и не должны закрывать меню под собой.
+      if (skillsOpen) return
       setMenuOpen((open) => !open)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [skillsOpen, settingsOpen])
+  }, [skillsOpen])
 
   const startNewGame = () => {
     game.resetGame()
@@ -110,11 +108,16 @@ export default function App() {
           onLoadSlot={loadSlot}
           onDownloadSlot={game.downloadSlot}
           onDownloadCurrent={game.downloadCurrent}
-          onOpenSettings={() => setSettingsOpen(true)}
           level={game.level}
           activeMap={game.activeMap}
           unlockedMaps={game.unlockedMaps}
           onSelectMap={game.switchMap}
+          lastSavedAt={game.lastSavedAt}
+          stats={game.stats}
+          musicEnabled={musicEnabled}
+          onSetMusicEnabled={setMusicEnabled}
+          onSaveNow={game.saveNow}
+          onResetGame={game.resetGame}
         />
       )}
 
@@ -126,16 +129,6 @@ export default function App() {
         coins={game.coins}
         upgrades={game.upgrades}
         onBuyUpgrade={game.buyUpgrade}
-      />
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onReset={game.resetGame}
-        onSaveNow={game.saveNow}
-        lastSavedAt={game.lastSavedAt}
-        stats={game.stats}
-        musicEnabled={musicEnabled}
-        onSetMusicEnabled={setMusicEnabled}
       />
     </div>
   )

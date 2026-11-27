@@ -25,6 +25,7 @@ function LevelProgress({ level, mapName, levelInfo, className }) {
         className="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-200/90 via-lime-200/90 to-emerald-300/90 transition-[width] duration-300 ease-out"
         style={{ width: `${levelInfo.ratio * 100}%` }}
       />
+      <span className="relative z-10 text-sm font-black text-stone-800">Уровень {level}</span>
     </div>
   )
 }

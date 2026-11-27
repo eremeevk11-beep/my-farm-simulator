@@ -629,7 +629,9 @@ export function useGameEngine() {
   }, [game])
 
   const persist = useCallback((snapshot) => {
-    if (saveState(snapshot)) setLastSavedAt(Date.now())
+    const ok = saveState(snapshot)
+    if (ok) setLastSavedAt(Date.now())
+    return ok
   }, [])
 
   useEffect(() => {
