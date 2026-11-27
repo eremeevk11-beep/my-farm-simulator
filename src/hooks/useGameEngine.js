@@ -266,7 +266,10 @@ function plantCell(state, target, cell, now) {
   if (!cell.unlocked || cell.cropId) return state
   const itemId = state.selectedCrop
   const item = getItem(itemId)
-  if (!item || getItemType(itemId) !== target) {
+  // Клик по грядке приходит как 'plot', а по саду — как 'tree'. Тип семени
+  // называется иначе: 'crop' / 'tree', поэтому цель нужно привести к типу.
+  const expectedType = target === 'tree' ? 'tree' : 'crop'
+  if (!item || getItemType(itemId) !== expectedType) {
     return notice(
       state,
       target === 'tree' ? 'Выберите семя дерева' : 'Выберите семя культуры',
