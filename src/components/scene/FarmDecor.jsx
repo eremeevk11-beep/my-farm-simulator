@@ -245,7 +245,9 @@ function FarmDecor({ mapConfig, columns, rows, isNight }) {
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[70, 70]} />
+        {/* Край плоскости уходит за пределы тумана, иначе при максимальном
+            отдалении снизу экрана появляется фон и «обрез» карты. */}
+        <planeGeometry args={[500, 500]} />
         <meshStandardMaterial color={mapConfig.groundColor} roughness={1} />
       </mesh>
 

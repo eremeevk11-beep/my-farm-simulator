@@ -4,6 +4,7 @@ import { ContactShadows, OrbitControls, OrthographicCamera, Stars } from '@react
 import { Color } from 'three'
 import { MousePointer2, RotateCcw, Sparkles } from 'lucide-react'
 import FarmDecor from './scene/FarmDecor.jsx'
+import WorldBackdrop from './scene/WorldBackdrop.jsx'
 import Plot3D from './scene/Plot3D.jsx'
 import TreeSlot3D from './scene/TreeSlot3D.jsx'
 
@@ -58,7 +59,7 @@ function Atmosphere({ mapConfig, isNight }) {
   return (
     <>
       <color ref={background} attach="background" args={[mapConfig.skyDay]} />
-      <fog ref={fog} attach="fog" args={[mapConfig.skyDay, 30, 100]} />
+      <fog ref={fog} attach="fog" args={[mapConfig.skyDay, 55, 220]} />
       <ambientLight ref={ambient} intensity={0.72} />
       <hemisphereLight ref={hemisphere} args={['#e8f7dd', '#7a5b3c', 0.75]} />
       <directionalLight
@@ -81,7 +82,7 @@ function Atmosphere({ mapConfig, isNight }) {
         <sphereGeometry args={[1, 18, 14]} />
         <meshBasicMaterial color="#f4f7ff" toneMapped={false} />
       </mesh>
-      {isNight && <Stars radius={70} depth={40} count={1400} factor={4} saturation={0} fade speed={0.4} />}
+      {isNight && <Stars radius={220} depth={90} count={1400} factor={4} saturation={0} fade speed={0.4} />}
     </>
   )
 }
@@ -110,20 +111,36 @@ export default function FarmScene({
   const rows = Math.ceil(mapConfig.plotCount / columns)
   const treeZ = -(rows * 2.35) / 2 - 2
   const zoom = Math.max(15, Math.min(44, Math.floor(Math.min(viewport.width / 20, viewport.height / 14))))
+  const [zoomInfo, setZoomInfo] = useState({ map: activeMap, base: zoom, value: zoom })
   const night = !dayInfo.isDay
+
+  // При сильном отдалении подсказки внизу перекрывают вид на границы карты.
+  const handleControlsChange = () => {
+    setZoomInfo({
+      map: activeMap,
+      base: zoom,
+      value: controls.current?.object?.zoom ?? zoom,
+    })
+  }
+  const currentZoom =
+    zoomInfo.map === activeMap && zoomInfo.base === zoom ? zoomInfo.value : zoom
+  const isZoomedOut = currentZoom <= 24
 
   return (
     <section className="absolute inset-0 overflow-hidden">
       <Canvas shadows dpr={[1, 1.75]} gl={{ antialias: true }}>
+        {/* При отдалении земля заходит за позицию камеры: ближняя плоскость
+            должна её не отсекать, иначе снизу остаётся фон. */}
         <OrthographicCamera
           key={activeMap}
           makeDefault
           position={[11, 13, 11]}
           zoom={zoom}
-          near={0.1}
-          far={120}
+          near={-150}
+          far={250}
         />
         <Atmosphere mapConfig={mapConfig} isNight={night} />
+        <WorldBackdrop activeMap={activeMap} isNight={night} />
 
         <FarmDecor
           mapConfig={mapConfig}
@@ -170,6 +187,7 @@ export default function FarmScene({
           key={`controls-${activeMap}`}
           ref={controls}
           makeDefault
+          onChange={handleControlsChange}
           target={[0, 0.4, -0.8]}
           enablePan={false}
           enableDamping
@@ -192,14 +210,18 @@ export default function FarmScene({
           >
             <RotateCcw className="size-3.5" /> Камера
           </button>
-          <p className="flex h-9 items-center gap-1.5 rounded-xl bg-stone-900/60 px-2.5 text-[10px] font-bold text-white backdrop-blur-xl">
-            <MousePointer2 className="size-3.5" /> Клик — посадить/собрать · зажать — серия · колесо — зум
-          </p>
+          {!isZoomedOut && (
+            <p className="flex h-9 items-center gap-1.5 rounded-xl bg-stone-900/60 px-2.5 text-[10px] font-bold text-white backdrop-blur-xl">
+              <MousePointer2 className="size-3.5" /> Клик — посадить/собрать · зажать — серия · колесо — зум
+            </p>
+          )}
         </div>
-        <p className="flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-1.5 text-[10px] font-black text-stone-600 shadow-lg backdrop-blur-xl">
-          <Sparkles className="size-3.5 text-violet-500" />
-          Активное семя: {selectedSeed?.emoji ?? '🌱'} {selectedSeed?.name ?? '—'}
-        </p>
+        {!isZoomedOut && (
+          <p className="flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-1.5 text-[10px] font-black text-stone-600 shadow-lg backdrop-blur-xl">
+            <Sparkles className="size-3.5 text-violet-500" />
+            Активное семя: {selectedSeed?.emoji ?? '🌱'} {selectedSeed?.name ?? '—'}
+          </p>
+        )}
       </div>
     </section>
   )
