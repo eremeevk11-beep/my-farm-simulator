@@ -11,6 +11,25 @@ import { formatNumber } from '../utils/format.js'
 const pill =
   'flex h-10 shrink-0 items-center rounded-xl border border-white/70 bg-white/85 shadow-lg backdrop-blur-xl'
 
+function LevelProgress({ level, mapName, levelInfo, className }) {
+  const hint = `Уровень ${level} · ${mapName}: ${levelInfo.current}/${levelInfo.required} XP`
+
+  return (
+    <div
+      className={`relative flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/70 bg-stone-100/80 px-4 shadow-lg backdrop-blur-xl ${className}`}
+      title={hint}
+      aria-label={hint}
+      role="img"
+    >
+      <div
+        className="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-200/90 via-lime-200/90 to-emerald-300/90 transition-[width] duration-300 ease-out"
+        style={{ width: `${levelInfo.ratio * 100}%` }}
+      />
+      <span className="relative z-10 text-sm font-black text-stone-800">Уровень {level}</span>
+    </div>
+  )
+}
+
 export default function HeaderStats({
   coins,
   levelInfo,
@@ -109,20 +128,12 @@ export default function HeaderStats({
         </div>
       )}
 
-      <div className={`${pill} hidden w-40 flex-col justify-center px-3 sm:flex`}>
-        <div className="mb-1 flex items-baseline justify-between text-[10px] font-black text-stone-500">
-          <span>Уровень {levelInfo.level}</span>
-          <span className="tabular-nums text-stone-400">
-            {levelInfo.current}/{levelInfo.required}
-          </span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-stone-100">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-[width] duration-300 ease-out"
-            style={{ width: `${Math.max(2, levelInfo.ratio * 100)}%` }}
-          />
-        </div>
-      </div>
+      <LevelProgress
+        level={level}
+        mapName={mapConfig.name}
+        levelInfo={levelInfo}
+        className="hidden w-40 sm:flex"
+      />
 
       <button
         type="button"
@@ -147,22 +158,12 @@ export default function HeaderStats({
         <Settings2 className="size-4.5" />
       </button>
 
-      <div className={`${pill} flex-col justify-center px-3 sm:hidden`}>
-        <div className="mb-1 flex items-baseline justify-between text-[10px] font-black text-stone-500">
-          <span>
-            Уровень {level} · {mapConfig.name}
-          </span>
-          <span className="tabular-nums text-stone-400">
-            {levelInfo.current}/{levelInfo.required} XP
-          </span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-stone-100">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-[width] duration-300"
-            style={{ width: `${Math.max(2, levelInfo.ratio * 100)}%` }}
-          />
-        </div>
-      </div>
+      <LevelProgress
+        level={level}
+        mapName={mapConfig.name}
+        levelInfo={levelInfo}
+        className="w-36 sm:hidden"
+      />
     </div>
   )
 }
