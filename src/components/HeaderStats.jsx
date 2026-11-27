@@ -1,5 +1,6 @@
 import { Coins, Lock, Moon, Settings2, Sparkles, Sprout, Sun } from 'lucide-react'
 import { MAPS } from '../data/maps.js'
+import { HALF_DAY_MS } from '../game/time.js'
 import SeedInventory from './SeedInventory.jsx'
 import { formatNumber } from '../utils/format.js'
 
@@ -61,17 +62,22 @@ export default function HeaderStats({
         })}
       </div>
 
-      <div className={`${pill} gap-1.5 px-2.5`}>
+      <div
+        className={`${pill} clock-border gap-1.5 px-2.5`}
+        style={{
+          '--clock-duration': `${HALF_DAY_MS}ms`,
+          '--clock-color': dayInfo.isDay ? '#f59e0b' : '#818cf8',
+        }}
+        title={`${dayInfo.isDay ? 'День' : 'Ночь'} ${dayInfo.day}`}
+      >
         {dayInfo.isDay ? (
           <Sun className="size-4 text-amber-500" strokeWidth={2.4} />
         ) : (
           <Moon className="size-4 text-indigo-400" strokeWidth={2.4} />
         )}
         <span className="text-[11px] font-black text-stone-700">
-          {dayInfo.isDay ? 'День' : 'Ночь'} {dayInfo.day}
-        </span>
-        <span className="tabular-nums text-[11px] font-extrabold text-stone-400">
-          {dayInfo.time}
+          {dayInfo.isDay ? 'День' : 'Ночь'}{' '}
+          <span className="inline-block w-5 text-right tabular-nums">{dayInfo.day}</span>
         </span>
         {dayInfo.isDay ? null : (
           <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-[9px] font-black text-indigo-600">

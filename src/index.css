@@ -11,6 +11,13 @@
   --color-leaf-600: #3b8147;
 }
 
+/* Угол конусного градиента можно анимировать только как зарегистрированное свойство. */
+@property --clock-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
 :root {
   font-family: var(--font-sans);
   color: #334136;
@@ -87,6 +94,41 @@ button:disabled {
 
 .animate-pop {
   animation: pop 0.3s ease-out;
+}
+
+@keyframes clock-border {
+  to {
+    --clock-angle: 360deg;
+  }
+}
+
+/* Рамка-циферблат: яркий штрих стартует строго на 12 часах и идёт по часовой стрелке. */
+.clock-border {
+  position: relative;
+}
+
+.clock-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--clock-angle),
+    var(--clock-color, #f59e0b) 0deg 8deg,
+    color-mix(in srgb, var(--clock-color, #f59e0b) 35%, transparent) 18deg,
+    transparent 28deg 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: clock-border var(--clock-duration, 240s) linear infinite;
 }
 
 .scrollbar-thin {

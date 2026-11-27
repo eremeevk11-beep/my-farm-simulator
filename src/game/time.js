@@ -5,8 +5,6 @@ export const HALF_DAY_MS = DAY_LENGTH_MS / 2
 export const DAY_GROWTH_FACTOR = 1
 export const NIGHT_GROWTH_FACTOR = 0.55
 
-const pad = (value) => String(value).padStart(2, '0')
-
 /** Фаза суток привязана к абсолютной эпохе, номер дня — к началу игры игрока. */
 export function getDayInfo(now, startedAt = GAME_EPOCH) {
   const elapsed = now - GAME_EPOCH
@@ -23,7 +21,6 @@ export function getDayInfo(now, startedAt = GAME_EPOCH) {
     minute,
     isDay,
     phase: isDay ? 'day' : 'night',
-    time: `${pad(hour)}:${pad(minute)}`,
   }
 }
 
