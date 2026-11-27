@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import {
   ArrowLeft,
+  Check,
   ChevronRight,
   Coins,
   Download,
   FolderOpen,
+  Lock,
+  Map,
   PlusCircle,
   Save,
   Settings2,
@@ -48,6 +51,57 @@ function MenuButton({ icon: Icon, label, hint, accent = 'emerald', onClick }) {
         {hint && <span className="block text-[11px] font-semibold text-white/50">{hint}</span>}
       </span>
       <ChevronRight className="size-4 shrink-0 text-white/30" />
+    </button>
+  )
+}
+
+function MapCard({ map, unlocked, active, onSelect }) {
+  return (
+    <button
+      type="button"
+      disabled={!unlocked}
+      onClick={() => onSelect(map.id)}
+      className={`group w-full overflow-hidden rounded-2xl border-2 text-left transition ${
+        active
+          ? 'border-emerald-300/70 bg-emerald-400/10'
+          : unlocked
+            ? 'border-white/15 bg-white/10 hover:-translate-y-0.5 hover:border-emerald-300/40 hover:bg-white/20'
+            : 'cursor-not-allowed border-white/10 bg-white/5 opacity-75'
+      }`}
+    >
+      <div className="relative h-28 w-full overflow-hidden bg-stone-900/60">
+        <img
+          src={`/maps/${map.id}.png`}
+          alt={`Скриншот карты ${map.name}`}
+          className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
+            unlocked ? '' : 'grayscale'
+          }`}
+        />
+        {!unlocked && (
+          <div className="absolute inset-0 grid place-items-center bg-stone-950/55">
+            <span className="grid size-10 place-items-center rounded-full bg-stone-900/85 text-white shadow-lg">
+              <Lock className="size-5" />
+            </span>
+          </div>
+        )}
+        {active && (
+          <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-emerald-500 px-2 py-1 text-[10px] font-black text-white shadow-lg">
+            <Check className="size-3" /> Текущая
+          </span>
+        )}
+      </div>
+      <div className="p-3">
+        <p className="flex items-center gap-2 text-sm font-black text-white">
+          <span>{map.icon}</span> {map.name}
+        </p>
+        <p className={`mt-1 text-[11px] font-bold ${unlocked ? 'text-white/50' : 'text-rose-200/90'}`}>
+          {!unlocked
+            ? `Откроется на ${map.unlockLevel} уровне`
+            : active
+              ? 'Вы играете на этой карте'
+              : 'Нажмите, чтобы перейти'}
+        </p>
+      </div>
     </button>
   )
 }
@@ -113,6 +167,10 @@ export default function MainMenu({
   onDownloadSlot,
   onDownloadCurrent,
   onOpenSettings,
+  level = 1,
+  activeMap = MAPS[0].id,
+  unlockedMaps = [],
+  onSelectMap,
 }) {
   const [view, setView] = useState('main')
   const [confirmNew, setConfirmNew] = useState(false)
@@ -121,7 +179,15 @@ export default function MainMenu({
   if (!open) return null
 
   const isSlots = view === 'save' || view === 'load'
-  const title = isSlots ? (view === 'save' ? 'Сохранить игру' : 'Загрузить игру') : 'Главное меню'
+  const isChapters = view === 'chapters'
+  const hasSubView = isSlots || isChapters
+  const title = isChapters
+    ? 'Выбрать главу'
+    : isSlots
+      ? view === 'save'
+        ? 'Сохранить игру'
+        : 'Загрузить игру'
+      : 'Главное меню'
 
   const handleSave = (index) => {
     const ok = onSaveSlot(index)
@@ -137,12 +203,17 @@ export default function MainMenu({
     setMessage(ok ? 'JSON скачан' : 'Не удалось скачать')
   }
 
+  const handleSelectMap = (mapId) => {
+    onSelectMap?.(mapId)
+    onClose()
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-stretch bg-transparent">
       <div className="relative flex h-full w-full max-w-md flex-col border-r border-white/10 bg-gradient-to-r from-stone-950/90 via-stone-900/70 to-stone-900/25 px-5 py-5 text-white shadow-[20px_0_70px_rgba(0,0,0,0.3)] backdrop-blur-[2px] sm:px-7 sm:py-7">
         <div className="flex items-center justify-between gap-3 pb-5">
           <div className="flex min-w-0 items-center gap-2">
-            {isSlots && (
+            {hasSubView && (
               <button
                 type="button"
                 onClick={() => {
@@ -160,7 +231,9 @@ export default function MainMenu({
                 Уютная ферма
               </p>
               <h1 className="mt-0.5 flex items-center gap-2 truncate text-2xl font-black tracking-tight">
-                {isSlots ? (
+                {isChapters ? (
+                  <Map className="size-6 shrink-0 text-emerald-300" />
+                ) : isSlots ? (
                   view === 'save' ? (
                     <Save className="size-6 shrink-0 text-emerald-300" />
                   ) : (
@@ -207,6 +280,26 @@ export default function MainMenu({
                 <Download className="size-4" /> Скачать текущее сохранение (JSON)
               </button>
             </>
+          ) : isChapters ? (
+            <div className="space-y-3">
+              <p className="text-[11px] font-bold text-white/50">
+                Скриншоты показывают разницу между картами. Закрытые главы откроются с повышением уровня.
+              </p>
+              <div className="space-y-3">
+                {MAPS.map((map) => {
+                  const unlocked = unlockedMaps.includes(map.id) || level >= map.unlockLevel
+                  return (
+                    <MapCard
+                      key={map.id}
+                      map={map}
+                      unlocked={unlocked}
+                      active={map.id === activeMap}
+                      onSelect={handleSelectMap}
+                    />
+                  )
+                })}
+              </div>
+            </div>
           ) : (
             <div className="space-y-2">
               <MenuButton
@@ -224,6 +317,16 @@ export default function MainMenu({
                     return
                   }
                   onNewGame()
+                }}
+              />
+              <MenuButton
+                icon={Map}
+                accent="emerald"
+                label="Выбрать главу"
+                hint="Все карты со скриншотами"
+                onClick={() => {
+                  setView('chapters')
+                  setMessage('')
                 }}
               />
               <MenuButton

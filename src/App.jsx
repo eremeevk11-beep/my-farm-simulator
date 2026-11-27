@@ -111,6 +111,10 @@ export default function App() {
           onDownloadSlot={game.downloadSlot}
           onDownloadCurrent={game.downloadCurrent}
           onOpenSettings={() => setSettingsOpen(true)}
+          level={game.level}
+          activeMap={game.activeMap}
+          unlockedMaps={game.unlockedMaps}
+          onSelectMap={game.switchMap}
         />
       )}
 
