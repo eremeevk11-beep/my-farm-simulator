@@ -1,4 +1,4 @@
-import { Coins, Info, Lock, Moon, Settings2, Sparkles, Sprout, Sun } from 'lucide-react'
+import { Coins, Info, Lock, Moon, Sparkles, Sprout, Sun } from 'lucide-react'
 import { MAPS } from '../data/maps.js'
 import {
   DAY_GROWTH_FACTOR,
@@ -43,7 +43,6 @@ export default function HeaderStats({
   seeds,
   selectedSeedId,
   onOpenSkills,
-  onOpenSettings,
   onSwitchMap,
 }) {
   const growthFactor = dayInfo.isDay ? DAY_GROWTH_FACTOR : NIGHT_GROWTH_FACTOR
@@ -147,15 +146,6 @@ export default function HeaderStats({
             {skillPoints}
           </span>
         )}
-      </button>
-
-      <button
-        type="button"
-        onClick={onOpenSettings}
-        aria-label="Настройки"
-        className={`${pill} grid w-10 place-items-center text-stone-500 transition hover:-translate-y-0.5 hover:text-stone-800 active:translate-y-0`}
-      >
-        <Settings2 className="size-4.5" />
       </button>
 
       <LevelProgress

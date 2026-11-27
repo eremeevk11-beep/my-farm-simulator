@@ -104,6 +104,7 @@ export default function FarmScene({
   dayInfo,
   activeMap,
   onInteract,
+  interactive = true,
 }) {
   const controls = useRef()
   const viewport = useViewport()
@@ -128,7 +129,12 @@ export default function FarmScene({
 
   return (
     <section className="absolute inset-0 overflow-hidden">
-      <Canvas shadows dpr={[1, 1.75]} gl={{ antialias: true }}>
+      <div
+        className={`absolute inset-0 transition-[filter,transform] duration-300 ${
+          interactive ? '' : 'scale-[1.02] blur-[3px]'
+        }`}
+      >
+        <Canvas shadows dpr={[1, 1.75]} gl={{ antialias: true }}>
         {/* При отдалении земля заходит за позицию камеры: ближняя плоскость
             должна её не отсекать, иначе снизу остаётся фон. */}
         <OrthographicCamera
@@ -158,6 +164,7 @@ export default function FarmScene({
             effects={effects}
             selectedSeed={selectedSeed}
             onInteract={onInteract}
+            interactive={interactive}
           />
         ))}
 
@@ -170,6 +177,7 @@ export default function FarmScene({
             effects={effects}
             selectedSeed={selectedSeed}
             onInteract={onInteract}
+            interactive={interactive}
           />
         ))}
 
@@ -187,6 +195,7 @@ export default function FarmScene({
           key={`controls-${activeMap}`}
           ref={controls}
           makeDefault
+          enabled={interactive}
           onChange={handleControlsChange}
           target={[0, 0.4, -0.8]}
           enablePan={false}
@@ -199,9 +208,11 @@ export default function FarmScene({
           minAzimuthAngle={-0.9}
           maxAzimuthAngle={0.9}
         />
-      </Canvas>
+        </Canvas>
+      </div>
 
-      <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100vw-1.5rem)] flex-col items-start gap-2 sm:bottom-4 sm:left-4">
+      {interactive && (
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100vw-1.5rem)] flex-col items-start gap-2 sm:bottom-4 sm:left-4">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -222,7 +233,8 @@ export default function FarmScene({
             Активное семя: {selectedSeed?.emoji ?? '🌱'} {selectedSeed?.name ?? '—'}
           </p>
         )}
-      </div>
+        </div>
+      )}
     </section>
   )
 }

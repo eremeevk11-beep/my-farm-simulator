@@ -18,9 +18,18 @@ const effectColors = {
 }
 
 /** Отдельное место в саду под плодовое дерево. */
-export default function TreeSlot3D({ slot, position, mapId, effects, selectedSeed, onInteract }) {
-  const { hovered, start, hoverIn, hoverOut } = useHoldInteraction(() =>
-    onInteract('tree', slot.id),
+export default function TreeSlot3D({
+  slot,
+  position,
+  mapId,
+  effects,
+  selectedSeed,
+  onInteract,
+  interactive = true,
+}) {
+  const { hovered, start, hoverIn, hoverOut } = useHoldInteraction(
+    () => onInteract('tree', slot.id),
+    { enabled: interactive },
   )
   const slotEffects = effects.filter((effect) => effect.plotId === `tree-${slot.id}`)
   const burstTrigger = slotEffects.find(

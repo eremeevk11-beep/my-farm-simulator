@@ -15,10 +15,10 @@ import { MAPS } from '../data/maps.js'
 import { formatNumber } from '../utils/format.js'
 
 const accents = {
-  rose: 'bg-rose-100 text-rose-600',
-  emerald: 'bg-emerald-100 text-emerald-700',
-  indigo: 'bg-indigo-100 text-indigo-700',
-  violet: 'bg-violet-100 text-violet-700',
+  rose: 'bg-rose-400/20 text-rose-200',
+  emerald: 'bg-emerald-400/20 text-emerald-200',
+  indigo: 'bg-indigo-400/20 text-indigo-200',
+  violet: 'bg-violet-400/20 text-violet-200',
 }
 
 const formatDate = (timestamp) =>
@@ -38,16 +38,16 @@ function MenuButton({ icon: Icon, label, hint, accent = 'emerald', onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-2xl border border-stone-100 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md active:translate-y-0"
+      className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/10 p-3 text-left shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-emerald-300/40 hover:bg-white/20 active:translate-y-0"
     >
       <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${accents[accent]}`}>
         <Icon className="size-5" strokeWidth={2.2} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-black text-stone-800">{label}</span>
-        {hint && <span className="block text-[11px] font-semibold text-stone-400">{hint}</span>}
+        <span className="block text-sm font-black text-white">{label}</span>
+        {hint && <span className="block text-[11px] font-semibold text-white/50">{hint}</span>}
       </span>
-      <ChevronRight className="size-4 shrink-0 text-stone-300" />
+      <ChevronRight className="size-4 shrink-0 text-white/30" />
     </button>
   )
 }
@@ -61,18 +61,18 @@ function SlotCard({ slot, mode, onSave, onLoad, onDownload }) {
   return (
     <div
       className={`rounded-2xl border-2 p-3 ${
-        slot.exists ? 'border-emerald-100 bg-white' : 'border-dashed border-stone-200 bg-stone-50'
+        slot.exists ? 'border-emerald-300/25 bg-white/10' : 'border-dashed border-white/15 bg-white/5'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-black text-stone-700">Слот {slot.index + 1}</p>
+        <p className="text-xs font-black text-white">Слот {slot.index + 1}</p>
         {slot.exists && (
           <button
             type="button"
             onClick={() => onDownload(slot.index)}
             title="Скачать JSON"
             aria-label={`Скачать слот ${slot.index + 1}`}
-            className="grid size-7 place-items-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+            className="grid size-7 place-items-center rounded-lg text-white/45 transition hover:bg-white/15 hover:text-white"
           >
             <Download className="size-4" />
           </button>
@@ -80,22 +80,22 @@ function SlotCard({ slot, mode, onSave, onLoad, onDownload }) {
       </div>
 
       {slot.exists ? (
-        <div className="mt-2 space-y-1 text-[11px] font-bold text-stone-500">
+        <div className="mt-2 space-y-1 text-[11px] font-bold text-white/60">
           <p>Уровень {slot.level} · день {slot.day}</p>
-          <p className="flex items-center gap-1 text-amber-600">
+          <p className="flex items-center gap-1 text-amber-200">
             <Coins className="size-3" /> {formatNumber(slot.coins)}
           </p>
           <p>{mapName(slot.map)} · {formatDate(slot.savedAt)}</p>
         </div>
       ) : (
-        <p className="mt-2 text-[11px] font-bold text-stone-400">Пусто</p>
+        <p className="mt-2 text-[11px] font-bold text-white/35">Пусто</p>
       )}
 
       <button
         type="button"
         disabled={mode === 'load' && !slot.exists}
         onClick={handleAction}
-        className="mt-3 w-full rounded-xl bg-emerald-500 py-2 text-[11px] font-black text-white transition hover:bg-emerald-600 active:scale-[0.98] disabled:bg-stone-200 disabled:text-stone-400"
+        className="mt-3 w-full rounded-xl bg-emerald-500/90 py-2 text-[11px] font-black text-white transition hover:bg-emerald-400 active:scale-[0.98] disabled:bg-white/10 disabled:text-white/30"
       >
         {mode === 'save' ? 'Сохранить сюда' : 'Загрузить'}
       </button>
@@ -138,14 +138,9 @@ export default function MainMenu({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4 backdrop-blur-md"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-white bg-cream-50 shadow-2xl">
-        <div className="flex items-center justify-between gap-2 border-b border-stone-100 bg-white/80 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-stretch bg-transparent">
+      <div className="relative flex h-full w-full max-w-md flex-col border-r border-white/10 bg-gradient-to-r from-stone-950/90 via-stone-900/70 to-stone-900/25 px-5 py-5 text-white shadow-[20px_0_70px_rgba(0,0,0,0.3)] backdrop-blur-[2px] sm:px-7 sm:py-7">
+        <div className="flex items-center justify-between gap-3 pb-5">
           <div className="flex min-w-0 items-center gap-2">
             {isSlots && (
               <button
@@ -155,35 +150,40 @@ export default function MainMenu({
                   setMessage('')
                 }}
                 aria-label="Назад"
-                className="grid size-8 shrink-0 place-items-center rounded-lg text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
+                className="grid size-9 shrink-0 place-items-center rounded-xl text-white/60 transition hover:bg-white/10 hover:text-white"
               >
-                <ArrowLeft className="size-4" />
+                <ArrowLeft className="size-5" />
               </button>
             )}
-            <h2 className="flex min-w-0 items-center gap-2 text-lg font-black text-stone-800">
-              {isSlots ? (
-                view === 'save' ? (
-                  <Save className="size-5 shrink-0 text-emerald-600" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-300/70">
+                Уютная ферма
+              </p>
+              <h1 className="mt-0.5 flex items-center gap-2 truncate text-2xl font-black tracking-tight">
+                {isSlots ? (
+                  view === 'save' ? (
+                    <Save className="size-6 shrink-0 text-emerald-300" />
+                  ) : (
+                    <FolderOpen className="size-6 shrink-0 text-indigo-300" />
+                  )
                 ) : (
-                  <FolderOpen className="size-5 shrink-0 text-indigo-500" />
-                )
-              ) : (
-                <Sprout className="size-5 shrink-0 text-emerald-600" />
-              )}
-              <span className="truncate">{title}</span>
-            </h2>
+                  <Sprout className="size-6 shrink-0 text-emerald-300" />
+                )}
+                {title}
+              </h1>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="grid size-9 shrink-0 place-items-center rounded-xl bg-stone-100 text-stone-500 transition hover:bg-stone-200 hover:text-stone-800"
+            className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-white/60 transition hover:bg-white/20 hover:text-white"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-5">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pr-1">
           {isSlots ? (
             <>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -202,7 +202,7 @@ export default function MainMenu({
               <button
                 type="button"
                 onClick={handleDownloadCurrent}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-stone-200 bg-white py-2.5 text-xs font-black text-stone-600 transition hover:border-emerald-200 hover:text-emerald-700"
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/10 py-2.5 text-xs font-black text-white/80 transition hover:border-emerald-300/40 hover:bg-white/20 hover:text-white"
               >
                 <Download className="size-4" /> Скачать текущее сохранение (JSON)
               </button>
@@ -252,16 +252,17 @@ export default function MainMenu({
                 hint="Автосохранение, статистика, сброс"
                 onClick={onOpenSettings}
               />
-              <p className="pt-2 text-center text-[11px] font-bold text-stone-400">
-                ESC — закрыть меню
-              </p>
             </div>
           )}
 
           {message && (
-            <p className="mt-3 text-center text-[11px] font-black text-emerald-700">{message}</p>
+            <p className="mt-4 rounded-xl bg-emerald-400/10 px-3 py-2 text-center text-[11px] font-black text-emerald-200">
+              {message}
+            </p>
           )}
         </div>
+
+        <p className="pt-4 text-center text-[11px] font-bold text-white/35">ESC — закрыть меню</p>
       </div>
     </div>
   )

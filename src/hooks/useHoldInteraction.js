@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  * Клик по 3D-объекту выполняет действие, зажатие — повторяет его серией.
  * Используется и грядками, и местами под деревья.
  */
-export default function useHoldInteraction(onInteract, { delay = 320, repeatMs = 130 } = {}) {
+export default function useHoldInteraction(
+  onInteract,
+  { delay = 320, repeatMs = 130, enabled = true } = {},
+) {
   const [hovered, setHovered] = useState(false)
   const hold = useRef({ timeout: null, interval: null })
   const handler = useRef(onInteract)
@@ -30,15 +33,22 @@ export default function useHoldInteraction(onInteract, { delay = 320, repeatMs =
   }, [stop])
 
   useEffect(() => {
-    if (!hovered) return undefined
+    if (!enabled) stop()
+  }, [enabled, stop])
+
+  const activeHovered = enabled && hovered
+
+  useEffect(() => {
+    if (!activeHovered) return undefined
     document.body.style.cursor = 'pointer'
     return () => {
       document.body.style.cursor = ''
     }
-  }, [hovered])
+  }, [activeHovered])
 
   const start = useCallback(
     (event) => {
+      if (!enabled) return
       event.stopPropagation()
       if (event.button != null && event.button !== 0) return
       stop()
@@ -47,18 +57,22 @@ export default function useHoldInteraction(onInteract, { delay = 320, repeatMs =
         hold.current.interval = window.setInterval(() => handler.current(), repeatMs)
       }, delay)
     },
-    [delay, repeatMs, stop],
+    [enabled, delay, repeatMs, stop],
   )
 
-  const hoverIn = useCallback((event) => {
-    event.stopPropagation()
-    setHovered(true)
-  }, [])
+  const hoverIn = useCallback(
+    (event) => {
+      if (!enabled) return
+      event.stopPropagation()
+      setHovered(true)
+    },
+    [enabled],
+  )
 
   const hoverOut = useCallback(() => {
     setHovered(false)
     stop()
   }, [stop])
 
-  return { hovered, start, hoverIn, hoverOut }
+  return { hovered: activeHovered, start, hoverIn, hoverOut }
 }

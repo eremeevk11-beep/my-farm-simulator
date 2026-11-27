@@ -17,8 +17,19 @@ const effectColors = {
   success: '#86efac',
 }
 
-export default function Plot3D({ plot, position, mapId, effects, selectedSeed, onInteract }) {
-  const { hovered, start, hoverIn, hoverOut } = useHoldInteraction(() => onInteract('plot', plot.id))
+export default function Plot3D({
+  plot,
+  position,
+  mapId,
+  effects,
+  selectedSeed,
+  onInteract,
+  interactive = true,
+}) {
+  const { hovered, start, hoverIn, hoverOut } = useHoldInteraction(
+    () => onInteract('plot', plot.id),
+    { enabled: interactive },
+  )
   const plotEffects = effects.filter((effect) => effect.plotId === `plot-${plot.id}`)
   const burstTrigger = plotEffects.find(
     (effect) => effect.kind === 'crop' || effect.kind === 'coin',

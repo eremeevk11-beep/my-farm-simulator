@@ -57,42 +57,46 @@ export default function App() {
         dayInfo={game.dayInfo}
         activeMap={game.activeMap}
         onInteract={game.interact}
+        interactive={!menuOpen}
       />
 
-      <HeaderStats
-        coins={game.coins}
-        levelInfo={game.xpInfo}
-        level={game.level}
-        skillPoints={game.skillPoints}
-        farmInfo={farmInfo}
-        mapConfig={game.mapConfig}
-        activeMap={game.activeMap}
-        unlockedMaps={game.unlockedMaps}
-        dayInfo={game.dayInfo}
-        seeds={game.seeds}
-        selectedSeedId={game.selectedSeed}
-        onOpenSkills={() => setSkillsOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onSwitchMap={game.switchMap}
-      />
+      {!menuOpen && (
+        <>
+          <HeaderStats
+            coins={game.coins}
+            levelInfo={game.xpInfo}
+            level={game.level}
+            skillPoints={game.skillPoints}
+            farmInfo={farmInfo}
+            mapConfig={game.mapConfig}
+            activeMap={game.activeMap}
+            unlockedMaps={game.unlockedMaps}
+            dayInfo={game.dayInfo}
+            seeds={game.seeds}
+            selectedSeedId={game.selectedSeed}
+            onOpenSkills={() => setSkillsOpen(true)}
+            onSwitchMap={game.switchMap}
+          />
 
-      <ToastStack effects={game.effects} />
+          <ToastStack effects={game.effects} />
 
-      <ShopPanel
-        coins={game.coins}
-        level={game.level}
-        seeds={game.seeds}
-        produce={game.produce}
-        selectedSeedId={game.selectedSeed}
-        upgrades={game.upgrades}
-        autoSell={game.settings.autoSell}
-        mapConfig={game.mapConfig}
-        onSelectSeed={game.selectSeed}
-        onBuySeed={game.buySeed}
-        onSellProduce={game.sellProduce}
-        onSellAll={game.sellAllProduce}
-        onToggleAutoSell={game.toggleAutoSell}
-      />
+          <ShopPanel
+            coins={game.coins}
+            level={game.level}
+            seeds={game.seeds}
+            produce={game.produce}
+            selectedSeedId={game.selectedSeed}
+            upgrades={game.upgrades}
+            autoSell={game.settings.autoSell}
+            mapConfig={game.mapConfig}
+            onSelectSeed={game.selectSeed}
+            onBuySeed={game.buySeed}
+            onSellProduce={game.sellProduce}
+            onSellAll={game.sellAllProduce}
+            onToggleAutoSell={game.toggleAutoSell}
+          />
+        </>
+      )}
 
       {menuOpen && (
         <MainMenu
