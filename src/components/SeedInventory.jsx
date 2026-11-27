@@ -28,7 +28,10 @@ export default function SeedInventory({ seeds = {}, selectedSeedId }) {
             }`}
             title={`${item.name}: ${formatNumber(count)} шт.`}
           >
-            <span className="text-sm leading-none" aria-hidden="true">
+            <span
+              className={`text-sm leading-none ${count > 0 ? '' : 'grayscale opacity-60'}`}
+              aria-hidden="true"
+            >
               {item.emoji}
             </span>
             <span>{formatNumber(count)}</span>

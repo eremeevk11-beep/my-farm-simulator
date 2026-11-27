@@ -180,7 +180,11 @@ function BarnTab({ produce, coins, autoSell, mapConfig, onSell, onSellAll, onTog
                 count > 0 ? 'border-stone-100 bg-white/80' : 'border-transparent bg-stone-50/60 opacity-50'
               }`}
             >
-              <span className="grid size-10 place-items-center rounded-xl bg-stone-100 text-xl">
+              <span
+                className={`grid size-10 place-items-center rounded-xl bg-stone-100 text-xl ${
+                  count > 0 ? '' : 'grayscale'
+                }`}
+              >
                 {item.emoji}
               </span>
               <div className="min-w-0 flex-1">
