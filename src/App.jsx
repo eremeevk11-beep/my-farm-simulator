@@ -44,6 +44,8 @@ export default function App() {
         activeMap={game.activeMap}
         unlockedMaps={game.unlockedMaps}
         dayInfo={game.dayInfo}
+        seeds={game.seeds}
+        selectedSeedId={game.selectedSeed}
         onOpenSkills={() => setSkillsOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onSwitchMap={game.switchMap}

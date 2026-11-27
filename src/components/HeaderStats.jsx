@@ -1,5 +1,6 @@
 import { Coins, Lock, Moon, Settings2, Sparkles, Sprout, Sun } from 'lucide-react'
 import { MAPS } from '../data/maps.js'
+import SeedInventory from './SeedInventory.jsx'
 import { formatNumber } from '../utils/format.js'
 
 const pill =
@@ -15,6 +16,8 @@ export default function HeaderStats({
   unlockedMaps,
   level,
   dayInfo,
+  seeds,
+  selectedSeedId,
   onOpenSkills,
   onOpenSettings,
   onSwitchMap,
@@ -27,6 +30,8 @@ export default function HeaderStats({
           {formatNumber(coins)}
         </span>
       </div>
+
+      <SeedInventory seeds={seeds} selectedSeedId={selectedSeedId} />
 
       <div className={`${pill} gap-1 p-1`}>
         {MAPS.map((map) => {

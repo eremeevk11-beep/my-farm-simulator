@@ -12,7 +12,7 @@ export default function ToastStack({ effects }) {
   const notices = effects.filter((effect) => effect.plotId == null)
 
   return (
-    <div className="pointer-events-none absolute left-1/2 top-40 z-40 flex w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2 sm:top-20">
+    <div className="pointer-events-none absolute left-1/2 top-52 z-40 flex w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2 max-[359px]:top-64 sm:max-[1439px]:top-28 min-[1440px]:top-20">
       {notices.map((notice) => (
         <div
           key={notice.id}
