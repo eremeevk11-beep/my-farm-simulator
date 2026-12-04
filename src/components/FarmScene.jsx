@@ -230,10 +230,13 @@ export default function FarmScene({
             type="button"
             onClick={onHarvestAll}
             disabled={readyCount === 0}
-            title="Собрать весь готовый урожай на этой карте"
+            title="Собрать весь готовый урожай на этой карте (клавиша H)"
             className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/90 px-2.5 text-[11px] font-black text-amber-800 shadow-lg backdrop-blur-xl transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-amber-50/90"
           >
             <PackageCheck className="size-3.5" /> Собрать всё
+            <kbd className="rounded border border-amber-300/70 bg-white/70 px-1 text-[9px] font-black leading-4 text-amber-700">
+              H
+            </kbd>
             {readyCount > 0 && (
               <span className="rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">
                 {readyCount}
@@ -244,10 +247,13 @@ export default function FarmScene({
             type="button"
             onClick={onPlantAll}
             disabled={plantAllCount === 0}
-            title="Засадить все свободные места выбранным семенем"
+            title="Засадить все свободные места выбранным семенем (клавиша P)"
             className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/90 px-2.5 text-[11px] font-black text-emerald-800 shadow-lg backdrop-blur-xl transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-emerald-50/90"
           >
             <Sprout className="size-3.5" /> Посадить всё
+            <kbd className="rounded border border-emerald-300/70 bg-white/70 px-1 text-[9px] font-black leading-4 text-emerald-700">
+              P
+            </kbd>
             {plantAllCount > 0 && (
               <span className="rounded-md bg-emerald-500 px-1.5 py-0.5 text-[10px] font-black text-white">
                 {plantAllCount}
