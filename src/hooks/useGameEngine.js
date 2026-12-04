@@ -263,9 +263,9 @@ function emptyCell(cell) {
   return { ...cell, cropId: null, plantedAt: 0, durationMs: 0, readyAt: 0 }
 }
 
-function plantCell(state, target, cell, now) {
+function plantCell(state, target, cell, now, forcedItemId = null) {
   if (!cell.unlocked || cell.cropId) return state
-  const itemId = state.selectedCrop
+  const itemId = forcedItemId ?? state.selectedCrop
   const item = getItem(itemId)
   // Клик по грядке приходит как 'plot', а по саду — как 'tree'. Тип семени
   // называется иначе: 'crop' / 'tree', поэтому цель нужно привести к типу.
@@ -304,6 +304,45 @@ function plantCell(state, target, cell, now) {
     stats: { ...next.stats, planted: next.stats.planted + 1 },
   }
   return next
+}
+
+/**
+ * «Зелёный палец» действует сразу после покупки: уже посаженные культуры
+ * получают тот же прирост скорости, а не только новые посадки.
+ */
+function applyGrowthUpgrade(state, previousUpgrades, nextUpgrades, now) {
+  const maps = {}
+
+  for (const [mapId, mapState] of Object.entries(state.maps)) {
+    const map = getMap(mapId)
+    const adjust = (cell) => {
+      if (!cell.cropId || !cell.plantedAt || !cell.durationMs || isPlotReady(cell, now)) {
+        return cell
+      }
+      const item = getItem(cell.cropId)
+      if (!item) return cell
+
+      const previousDuration = itemDurationMs(item.id, previousUpgrades, map.growthFactor)
+      const nextDuration = itemDurationMs(item.id, nextUpgrades, map.growthFactor)
+      if (!previousDuration || nextDuration >= previousDuration) return cell
+
+      const endsAt = cell.readyAt || cell.plantedAt + previousDuration
+      const remaining = Math.max(0, endsAt - now)
+      return {
+        ...cell,
+        durationMs: nextDuration,
+        readyAt: Math.ceil(now + remaining * (nextDuration / previousDuration)),
+      }
+    }
+
+    maps[mapId] = {
+      ...mapState,
+      plots: mapState.plots.map(adjust),
+      treeSlots: mapState.treeSlots.map(adjust),
+    }
+  }
+
+  return { ...state, maps }
 }
 
 function syncMapUnlocks(state, level, now) {
@@ -534,13 +573,17 @@ function gameReducer(state, action) {
       if (state.coins < coins || state.skillPoints < skillPoints) {
         return notice(state, 'Не хватает ресурсов для прокачки', 'warn')
       }
+      const nextUpgrades = { ...state.upgrades, [upgrade.id]: level + 1 }
       let next = {
         ...state,
         coins: state.coins - coins,
         skillPoints: state.skillPoints - skillPoints,
-        upgrades: { ...state.upgrades, [upgrade.id]: level + 1 },
+        upgrades: nextUpgrades,
       }
-      next = notice(next, `${upgrade.name}: уровень ${level + 1}`, 'level')
+      if (upgrade.id === 'greenThumb') {
+        next = applyGrowthUpgrade(next, state.upgrades, nextUpgrades, action.now ?? Date.now())
+      }
+      next = notice(next, `${upgrade.name}: уровень ${level + 1}`, 'level', action.now)
       return withSave(next)
     }
 
@@ -555,11 +598,23 @@ function gameReducer(state, action) {
         for (const cell of mapState.plots) {
           const current = activeMapState(next).plots.find((entry) => entry.id === cell.id)
           if (!current?.cropId || !isPlotReady(current, action.now)) continue
+          const harvestedCropId = current.cropId
           next = harvestCell(next, 'plot', current, action.now, action.random)
           harvested = true
           if (autoLevel > 1) {
             const empty = activeMapState(next).plots.find((entry) => entry.id === cell.id)
-            next = plantCell(next, 'plot', empty, action.now)
+            const selected = getItemType(state.selectedCrop) === 'crop' ? state.selectedCrop : null
+            // Сначала возвращаем ту же культуру, затем — выбранное в панели семя.
+            const replantId = [harvestedCropId, selected].find((itemId) => {
+              const item = itemId ? getItem(itemId) : null
+              return (
+                item &&
+                getItemType(itemId) === 'crop' &&
+                item.unlockLevel <= next.level &&
+                (next.seeds[itemId] ?? 0) > 0
+              )
+            })
+            if (replantId) next = plantCell(next, 'plot', empty, action.now, replantId)
           }
         }
       }
@@ -674,7 +729,10 @@ export function useGameEngine() {
   )
   const sellAllProduce = useCallback(() => dispatch({ type: 'SELL_ALL' }), [])
   const toggleAutoSell = useCallback(() => dispatch({ type: 'TOGGLE_AUTO_SELL' }), [])
-  const buyUpgrade = useCallback((upgradeId) => dispatch({ type: 'BUY_UPGRADE', upgradeId }), [])
+  const buyUpgrade = useCallback(
+    (upgradeId) => dispatch({ type: 'BUY_UPGRADE', upgradeId, now: Date.now() }),
+    [],
+  )
   const switchMap = useCallback((mapId) => dispatch({ type: 'SWITCH_MAP', mapId }), [])
   const resetGame = useCallback(() => dispatch({ type: 'RESET' }), [])
   const saveNow = useCallback(() => persist(stateRef.current), [persist])

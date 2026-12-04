@@ -89,6 +89,8 @@ export default function App() {
             upgrades={game.upgrades}
             autoSell={game.settings.autoSell}
             mapConfig={game.mapConfig}
+            now={game.now}
+            isNight={!game.dayInfo.isDay}
             onSelectSeed={game.selectSeed}
             onBuySeed={game.buySeed}
             onSellProduce={game.sellProduce}

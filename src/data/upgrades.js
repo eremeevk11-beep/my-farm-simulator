@@ -9,7 +9,7 @@ export const UPGRADES = [
     id: 'greenThumb',
     name: 'Зелёный палец',
     icon: 'Sprout',
-    description: 'Ускоряет рост всех культур на грядках.',
+    description: 'Ускоряет рост всех культур, включая уже посаженные.',
     maxLevel: 8,
     requiredLevel: 1,
     cost: (level) => ({ coins: Math.round(90 * 1.8 ** level) }),

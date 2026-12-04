@@ -11,7 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { CROPS, SEED_PACK_SIZES } from '../data/crops.js'
-import { getItem, itemDurationMs } from '../data/items.js'
+import { getItem, itemDurationMs, itemEffectiveDurationMs } from '../data/items.js'
 import { seedCostFor, sellPriceFor, xpFor } from '../data/maps.js'
 import { TREES } from '../data/trees.js'
 import { formatDuration, formatNumber, plural } from '../utils/format.js'
@@ -37,13 +37,24 @@ function SeedCard({
   upgrades,
   mapConfig,
   isTree,
+  now,
+  isNight,
   onSelect,
   onBuy,
 }) {
   const locked = level < item.unlockLevel
   const seedCost = seedCostFor(item, mapConfig)
   const cost = seedCost * pack
-  const duration = itemDurationMs(item.id, upgrades, mapConfig.growthFactor)
+  const baseDuration = itemDurationMs(item.id, upgrades, mapConfig.growthFactor)
+  const duration = itemEffectiveDurationMs(
+    item.id,
+    upgrades,
+    mapConfig.growthFactor,
+    now,
+  )
+  const durationHint = `${item.name}: ${formatDuration(baseDuration)} без учёта ночи${
+    isNight ? `, ночью рост замедлен — сейчас ${formatDuration(duration)}` : ''
+  }`
 
   return (
     <div
@@ -81,7 +92,7 @@ function SeedCard({
             )}
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-bold text-stone-400">
-            <span className="flex items-center gap-0.5">
+            <span className="flex items-center gap-0.5" title={durationHint}>
               <Timer className="size-3" /> {formatDuration(duration)}
             </span>
             <span className="flex items-center gap-0.5 text-amber-600">
@@ -230,6 +241,8 @@ export default function ShopPanel({
   upgrades,
   autoSell,
   mapConfig,
+  now,
+  isNight,
   onSelectSeed,
   onBuySeed,
   onSellProduce,
@@ -341,6 +354,8 @@ export default function ShopPanel({
                   upgrades={upgrades}
                   mapConfig={mapConfig}
                   isTree={tab === 'trees'}
+                  now={now}
+                  isNight={isNight}
                   onSelect={onSelectSeed}
                   onBuy={onBuySeed}
                 />
@@ -351,6 +366,11 @@ export default function ShopPanel({
                 ? 'Деревья растут в разы дольше — выберите семя и жмите на места в саду'
                 : 'Выберите семя, затем жмите на грядки'}
             </p>
+            {isNight && (
+              <p className="mt-1 shrink-0 text-center text-[10px] font-bold text-indigo-400">
+                🌙 Ночью рост медленнее — время в карточках уже с учётом ночи
+              </p>
+            )}
           </>
         )}
       </div>
