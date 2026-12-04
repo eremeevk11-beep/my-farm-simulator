@@ -141,6 +141,51 @@ function Pumpkin({ fruit }) {
   )
 }
 
+function Sunflower({ fruit }) {
+  const head = 0.42 + fruit * 0.58
+  const petals = Array.from({ length: 12 }, (_, index) => (index / 12) * Math.PI * 2)
+
+  return (
+    <group>
+      <Stem height={1.35} radius={0.038} color="#5d8f3c" />
+      <Leaf
+        position={[0.27, 0.46, 0]}
+        rotation={[0, 0.2, -0.85]}
+        scale={[1.2, 0.2, 0.62]}
+        color={GREEN}
+      />
+      <Leaf
+        position={[-0.25, 0.84, 0.04]}
+        rotation={[0, -0.2, 0.85]}
+        scale={[1.1, 0.18, 0.58]}
+        color={DARK_GREEN}
+      />
+      <group position={[0, 1.42, 0.04]} rotation={[0, -0.35, 0]} scale={head}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.28, 0.28, 0.1, 18]} />
+          <meshStandardMaterial color="#7a4a20" roughness={0.95} />
+        </mesh>
+        {petals.map((angle) => (
+          <mesh
+            key={angle}
+            position={[Math.cos(angle) * 0.42, Math.sin(angle) * 0.42, 0]}
+            rotation={[0, 0, angle]}
+            scale={[0.34, 0.12, 0.05]}
+            castShadow
+          >
+            <sphereGeometry args={[1, 6, 5]} />
+            <meshStandardMaterial color="#f4c430" roughness={0.7} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0, 0.07]}>
+          <sphereGeometry args={[0.2, 12, 10]} />
+          <meshStandardMaterial color="#4f3217" roughness={1} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
 function GoldenWatermelon({ fruit }) {
   return (
     <group>
@@ -183,6 +228,7 @@ export default function CropPlant({ cropId, progress, ready, phase = 0 }) {
     tomato: <Tomato fruit={fruit} />,
     strawberry: <Strawberry fruit={fruit} />,
     pumpkin: <Pumpkin fruit={fruit} />,
+    sunflower: <Sunflower fruit={fruit} />,
     goldenWatermelon: <GoldenWatermelon fruit={fruit} />,
   }
 

@@ -64,6 +64,18 @@ export const CROPS = [
     accent: 'orange',
   },
   {
+    id: 'sunflower',
+    name: 'Подсолнух',
+    emoji: '🌻',
+    stages: ['🌱', '🌿', '🌻'],
+    seedCost: 460,
+    growTime: 220,
+    sellPrice: 1080,
+    xp: 180,
+    unlockLevel: 7,
+    accent: 'yellow',
+  },
+  {
     id: 'goldenWatermelon',
     name: 'Золотой арбуз',
     emoji: '🍉',
