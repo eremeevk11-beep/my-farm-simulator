@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { getItem } from './data/items.js'
+import { getItem, getItemType } from './data/items.js'
 import { hasAutosave } from './game/saveSlots.js'
 import useBackgroundMusic from './hooks/useBackgroundMusic.js'
 import { useGameEngine } from './hooks/useGameEngine.js'
+import useGameSounds from './hooks/useGameSounds.js'
 import FarmScene from './components/FarmScene.jsx'
 import HeaderStats from './components/HeaderStats.jsx'
 import MainMenu from './components/MainMenu.jsx'
@@ -13,8 +14,17 @@ import ToastStack from './components/ToastStack.jsx'
 export default function App() {
   const game = useGameEngine()
   const { musicEnabled, setMusicEnabled } = useBackgroundMusic()
+  const { soundEnabled, setSoundEnabled } = useGameSounds({
+    effects: game.effects,
+    stats: game.stats,
+  })
   const [skillsOpen, setSkillsOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(() => !hasAutosave())
+
+  useEffect(() => {
+    document.title =
+      game.totalReady > 0 ? `(${game.totalReady}) Уютная ферма` : 'Уютная ферма'
+  }, [game.totalReady])
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -46,6 +56,17 @@ export default function App() {
       game.treeSlots.filter((slot) => slot.ready).length,
   }
 
+  // Сколько семян реально уйдёт в землю по кнопке «Посадить всё».
+  const selectedItem = getItem(game.selectedSeed)
+  const selectedType = getItemType(game.selectedSeed)
+  const selectedSeeds = game.seeds[game.selectedSeed] ?? 0
+  const emptySlots = selectedType
+    ? (selectedType === 'tree' ? game.treeSlots : game.plots).filter(
+        (cell) => cell.unlocked && !cell.cropId,
+      ).length
+    : 0
+  const plantAllCount = selectedItem ? Math.min(selectedSeeds, emptySlots) : 0
+
   return (
     <div className="relative h-full w-full overflow-hidden">
       <FarmScene
@@ -57,6 +78,10 @@ export default function App() {
         dayInfo={game.dayInfo}
         activeMap={game.activeMap}
         onInteract={game.interact}
+        onHarvestAll={game.harvestAll}
+        onPlantAll={game.plantAll}
+        readyCount={farmInfo.ready}
+        plantAllCount={plantAllCount}
         interactive={!menuOpen}
       />
 
@@ -118,6 +143,9 @@ export default function App() {
           stats={game.stats}
           musicEnabled={musicEnabled}
           onSetMusicEnabled={setMusicEnabled}
+          soundEnabled={soundEnabled}
+          onSetSoundEnabled={setSoundEnabled}
+          onImportGame={game.importGame}
           onSaveNow={game.saveNow}
           onResetGame={game.resetGame}
         />

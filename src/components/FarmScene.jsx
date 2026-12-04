@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, OrthographicCamera, Stars } from '@react-three/drei'
 import { Color } from 'three'
-import { MousePointer2, RotateCcw, Sparkles } from 'lucide-react'
+import { MousePointer2, PackageCheck, RotateCcw, Sparkles, Sprout } from 'lucide-react'
+import AmbientLife from './scene/AmbientLife.jsx'
 import FarmDecor from './scene/FarmDecor.jsx'
 import WorldBackdrop from './scene/WorldBackdrop.jsx'
 import Plot3D from './scene/Plot3D.jsx'
@@ -108,6 +109,10 @@ export default function FarmScene({
   dayInfo,
   activeMap,
   onInteract,
+  onHarvestAll,
+  onPlantAll,
+  readyCount = 0,
+  plantAllCount = 0,
   interactive = true,
 }) {
   const controls = useRef()
@@ -158,6 +163,7 @@ export default function FarmScene({
           rows={rows}
           isNight={night}
         />
+        <AmbientLife isNight={night} highlands={mapConfig.landscape === 'highlands'} />
 
         {plots.map((plot) => (
           <Plot3D
@@ -222,11 +228,40 @@ export default function FarmScene({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={onHarvestAll}
+            disabled={readyCount === 0}
+            title="Собрать весь готовый урожай на этой карте"
+            className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/90 px-2.5 text-[11px] font-black text-amber-800 shadow-lg backdrop-blur-xl transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-amber-50/90"
+          >
+            <PackageCheck className="size-3.5" /> Собрать всё
+            {readyCount > 0 && (
+              <span className="rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">
+                {readyCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onPlantAll}
+            disabled={plantAllCount === 0}
+            title="Засадить все свободные места выбранным семенем"
+            className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/90 px-2.5 text-[11px] font-black text-emerald-800 shadow-lg backdrop-blur-xl transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-emerald-50/90"
+          >
+            <Sprout className="size-3.5" /> Посадить всё
+            {plantAllCount > 0 && (
+              <span className="rounded-md bg-emerald-500 px-1.5 py-0.5 text-[10px] font-black text-white">
+                {plantAllCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => controls.current?.reset()}
             className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-xl border border-white/70 bg-white/85 px-2.5 text-[11px] font-black text-stone-600 shadow-lg backdrop-blur-xl transition hover:bg-white hover:text-stone-900"
           >
             <RotateCcw className="size-3.5" /> Камера
           </button>
+
           {!isZoomedOut && (
             <p className="flex h-9 items-center gap-1.5 rounded-xl bg-stone-900/60 px-2.5 text-[10px] font-bold text-white backdrop-blur-xl">
               <MousePointer2 className="size-3.5" /> Клик — посадить/собрать · зажать — серия · колесо — зум

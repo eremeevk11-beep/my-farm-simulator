@@ -247,7 +247,7 @@ function addEffect(state, effect) {
   return {
     ...state,
     effectSeq: id,
-    effects: [...state.effects, { ...effect, id }].slice(-16),
+    effects: [...state.effects, { ...effect, id }].slice(-40),
   }
 }
 
@@ -365,7 +365,7 @@ function syncMapUnlocks(state, level, now) {
   return next
 }
 
-function harvestCell(state, target, cell, now, random) {
+function harvestCell(state, target, cell, now, random, compact = false) {
   const item = getItem(cell.cropId)
   if (!item) return state
   const map = getMap(state.activeMap)
@@ -378,16 +378,19 @@ function harvestCell(state, target, cell, now, random) {
   const effectId = `${target}-${cell.id}`
   const effects = [
     { plotId: effectId, text: `+${amount} ${item.name}`, kind: 'crop', createdAt: now },
-    { plotId: effectId, text: `+${xpGained} XP`, kind: 'xp', createdAt: now, delay: 140 },
   ]
-  if (coinsEarned > 0) {
-    effects.push({
-      plotId: effectId,
-      text: `+${formatNumber(coinsEarned)} монет`,
-      kind: 'coin',
-      createdAt: now,
-      delay: 280,
-    })
+  // При массовом сборе не заваливаем экран десятками подписей XP и монет.
+  if (!compact) {
+    effects.push({ plotId: effectId, text: `+${xpGained} XP`, kind: 'xp', createdAt: now, delay: 140 })
+    if (coinsEarned > 0) {
+      effects.push({
+        plotId: effectId,
+        text: `+${formatNumber(coinsEarned)} монет`,
+        kind: 'coin',
+        createdAt: now,
+        delay: 280,
+      })
+    }
   }
   if (progression.levelsGained > 0) {
     effects.push({
@@ -424,6 +427,69 @@ function harvestCell(state, target, cell, now, random) {
   }
   next = syncMapUnlocks(next, progression.level, now)
   return addEffects(next, effects)
+}
+
+/** Собирает все спелые грядки и деревья на текущей карте одним действием. */
+function harvestAllReady(state, now, random) {
+  const mapState = activeMapState(state)
+  const ready = [
+    ...mapState.plots
+      .filter((cell) => cell.cropId && isPlotReady(cell, now))
+      .map((cell) => ['plot', cell]),
+    ...mapState.treeSlots
+      .filter((cell) => cell.cropId && isPlotReady(cell, now))
+      .map((cell) => ['tree', cell]),
+  ]
+
+  if (ready.length === 0) return notice(state, 'Пока нечего собирать', 'info', now)
+
+  let next = state
+  for (const [target, cell] of ready) {
+    next = harvestCell(next, target, cell, now, random, true)
+  }
+
+  return notice(
+    next,
+    `Собрано ${ready.length} ${plural(ready.length, ['растение', 'растения', 'растений'])}`,
+    'success',
+    now,
+  )
+}
+
+/** Засаживает все свободные места выбранным семенем, пока хватает запаса. */
+function plantAllSelected(state, now) {
+  const item = getItem(state.selectedCrop)
+  if (!item) return state
+  const type = getItemType(item.id)
+  const target = type === 'tree' ? 'tree' : 'plot'
+  const key = type === 'tree' ? 'treeSlots' : 'plots'
+  const available = state.seeds[item.id] ?? 0
+
+  if (available < 1) return notice(state, `Нет семян: ${item.name}`, 'warn', now)
+
+  const empty = activeMapState(state)[key].filter((cell) => cell.unlocked && !cell.cropId)
+  if (empty.length === 0) {
+    return notice(
+      state,
+      type === 'tree' ? 'Все места в саду заняты' : 'Все грядки заняты',
+      'info',
+      now,
+    )
+  }
+
+  const targets = empty.slice(0, available)
+  let next = state
+  for (const cell of targets) {
+    const current = activeMapState(next)[key].find((entry) => entry.id === cell.id)
+    next = plantCell(next, target, current, now, item.id)
+  }
+
+  return notice(
+    next,
+    `Посажено ${targets.length} шт. · ${item.name}`,
+    'success',
+    now,
+  )
 }
 
 function gameReducer(state, action) {
@@ -470,6 +536,16 @@ function gameReducer(state, action) {
 
       const planted = plantCell(state, action.target, cell, action.now)
       return planted === state ? planted : withSave(planted)
+    }
+
+    case 'HARVEST_ALL': {
+      const next = harvestAllReady(state, action.now, action.random)
+      return next === state ? state : withSave(next)
+    }
+
+    case 'PLANT_ALL': {
+      const next = plantAllSelected(state, action.now)
+      return next === state ? state : withSave(next)
     }
 
     case 'SELECT_SEED': {
@@ -648,6 +724,24 @@ function gameReducer(state, action) {
       })
     }
 
+    case 'IMPORT_GAME': {
+      const loaded = normalizeState(action.state ?? {})
+      return withSave({
+        ...loaded,
+        saveRevision: state.saveRevision,
+        effectSeq: 1,
+        effects: [
+          {
+            id: 1,
+            plotId: null,
+            text: 'Сохранение загружено из файла',
+            kind: 'success',
+            createdAt: action.now,
+          },
+        ],
+      })
+    }
+
     case 'RESET': {
       const fresh = createInitialState()
       return withSave({
@@ -718,6 +812,11 @@ export function useGameEngine() {
   const interact = useCallback((target, slotId) => {
     dispatch({ type: 'INTERACT', target, slotId, now: Date.now(), random: Math.random })
   }, [])
+  const harvestAll = useCallback(
+    () => dispatch({ type: 'HARVEST_ALL', now: Date.now(), random: Math.random }),
+    [],
+  )
+  const plantAll = useCallback(() => dispatch({ type: 'PLANT_ALL', now: Date.now() }), [])
   const selectSeed = useCallback((itemId) => dispatch({ type: 'SELECT_SEED', itemId }), [])
   const buySeed = useCallback(
     (itemId, quantity = 1) => dispatch({ type: 'BUY_SEED', itemId, quantity }),
@@ -735,6 +834,11 @@ export function useGameEngine() {
   )
   const switchMap = useCallback((mapId) => dispatch({ type: 'SWITCH_MAP', mapId }), [])
   const resetGame = useCallback(() => dispatch({ type: 'RESET' }), [])
+  const importGame = useCallback((data) => {
+    if (!data || (data.version !== 1 && data.version !== SAVE_VERSION)) return false
+    dispatch({ type: 'IMPORT_GAME', state: data, now: Date.now() })
+    return true
+  }, [])
   const saveNow = useCallback(() => persist(stateRef.current), [persist])
 
   const refreshSlots = useCallback(() => setSlots(listSlots()), [])
@@ -787,6 +891,17 @@ export function useGameEngine() {
   const treeSlots = useMemo(() => mapState.treeSlots.map(enrich), [mapState.treeSlots, enrich])
   const xpInfo = useMemo(() => getLevelInfo(game.level, game.xp), [game.level, game.xp])
   const dayInfo = useMemo(() => getDayInfo(now, game.startedAt), [now, game.startedAt])
+  const totalReady = useMemo(
+    () =>
+      Object.values(game.maps).reduce(
+        (count, map) =>
+          count +
+          map.plots.filter((cell) => isPlotReady(cell, now)).length +
+          map.treeSlots.filter((cell) => isPlotReady(cell, now)).length,
+        0,
+      ),
+    [game.maps, now],
+  )
 
   return {
     game,
@@ -808,9 +923,12 @@ export function useGameEngine() {
     unlockedMaps: game.unlockedMaps,
     mapConfig,
     dayInfo,
+    totalReady,
     lastSavedAt,
     slots,
     interact,
+    harvestAll,
+    plantAll,
     selectSeed,
     buySeed,
     sellProduce,
@@ -819,6 +937,7 @@ export function useGameEngine() {
     buyUpgrade,
     switchMap,
     resetGame,
+    importGame,
     saveNow,
     refreshSlots,
     saveToSlot,

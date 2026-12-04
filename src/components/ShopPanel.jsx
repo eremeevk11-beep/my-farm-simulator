@@ -255,6 +255,7 @@ export default function ShopPanel({
     () => typeof window !== 'undefined' && window.innerWidth < 640,
   )
   const activeItem = getItem(selectedSeedId)
+  const activeCount = seeds[selectedSeedId] ?? 0
   const items = tab === 'trees' ? TREES : CROPS
 
   if (collapsed) {
@@ -324,6 +325,15 @@ export default function ShopPanel({
                 <span className="text-lg">{activeItem?.emoji ?? '🌱'}</span>
                 <span>
                   Активное семя: <span className="font-black">{activeItem?.name}</span>
+                  <span
+                    className={`ml-1.5 inline-block rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                      activeCount > 0
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-rose-100 text-rose-600'
+                    }`}
+                  >
+                    {activeCount > 0 ? `${activeCount} шт.` : 'нет семян'}
+                  </span>
                 </span>
               </div>
               <div className="flex gap-0.5 rounded-lg bg-white/80 p-0.5">

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
@@ -14,6 +14,7 @@ import {
   Save,
   Settings2,
   Sprout,
+  Upload,
   Volume2,
   VolumeX,
   X,
@@ -64,6 +65,8 @@ function SettingsView({
   stats = {},
   musicEnabled,
   onSetMusicEnabled,
+  soundEnabled,
+  onSetSoundEnabled,
   onSaveNow,
   onSaved,
   onResetGame,
@@ -133,6 +136,46 @@ function SettingsView({
             onClick={() => onSetMusicEnabled?.(true)}
             className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition active:scale-[0.98] ${
               musicEnabled ? 'bg-emerald-500 text-white hover:bg-emerald-400' : secondaryButton
+            }`}
+          >
+            <Volume2 className="size-3.5" /> Вкл
+          </button>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-white/10 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-white/40">
+            <Volume2 className="size-4 text-emerald-300" /> Звуки
+          </p>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+              soundEnabled ? 'bg-emerald-400/20 text-emerald-200' : 'bg-white/10 text-white/50'
+            }`}
+          >
+            {soundEnabled ? 'Вкл' : 'Выкл'}
+          </span>
+        </div>
+        <p className="mt-1 text-[11px] font-semibold text-white/45">
+          Отклики на посадку, сбор урожая, покупки и новый уровень.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            aria-pressed={!soundEnabled}
+            onClick={() => onSetSoundEnabled?.(false)}
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition active:scale-[0.98] ${
+              soundEnabled ? secondaryButton : 'bg-white/85 text-stone-900 hover:bg-white'
+            }`}
+          >
+            <VolumeX className="size-3.5" /> Выкл
+          </button>
+          <button
+            type="button"
+            aria-pressed={soundEnabled}
+            onClick={() => onSetSoundEnabled?.(true)}
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition active:scale-[0.98] ${
+              soundEnabled ? 'bg-emerald-500 text-white hover:bg-emerald-400' : secondaryButton
             }`}
           >
             <Volume2 className="size-3.5" /> Вкл
@@ -305,12 +348,16 @@ export default function MainMenu({
   stats,
   musicEnabled,
   onSetMusicEnabled,
+  soundEnabled,
+  onSetSoundEnabled,
   onSaveNow,
   onResetGame,
+  onImportGame,
 }) {
   const [view, setView] = useState('main')
   const [confirmNew, setConfirmNew] = useState(false)
   const [message, setMessage] = useState('')
+  const importInput = useRef(null)
 
   if (!open) return null
 
@@ -340,6 +387,23 @@ export default function MainMenu({
   const handleDownloadCurrent = () => {
     const ok = onDownloadCurrent()
     setMessage(ok ? 'JSON скачан' : 'Не удалось скачать')
+  }
+
+  const handleImportFile = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text())
+      if (onImportGame?.(data)) {
+        setMessage('Сохранение загружено')
+        onClose?.()
+      } else {
+        setMessage('Неверный формат сохранения')
+      }
+    } catch {
+      setMessage('Не удалось прочитать JSON')
+    }
   }
 
   const handleSelectMap = (mapId) => {
@@ -420,6 +484,25 @@ export default function MainMenu({
               >
                 <Download className="size-4" /> Скачать текущее сохранение (JSON)
               </button>
+
+              {view === 'load' && (
+                <>
+                  <input
+                    ref={importInput}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={handleImportFile}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => importInput.current?.click()}
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/20 bg-white/5 py-2.5 text-xs font-black text-white/70 transition hover:border-emerald-300/40 hover:bg-white/15 hover:text-white"
+                  >
+                    <Upload className="size-4" /> Загрузить сохранение из файла
+                  </button>
+                </>
+              )}
             </>
           ) : isChapters ? (
             <div className="space-y-3">
@@ -447,6 +530,8 @@ export default function MainMenu({
               stats={stats}
               musicEnabled={musicEnabled}
               onSetMusicEnabled={onSetMusicEnabled}
+              soundEnabled={soundEnabled}
+              onSetSoundEnabled={onSetSoundEnabled}
               onSaveNow={onSaveNow}
               onSaved={(ok) => setMessage(ok ? 'Сохранено' : 'Не удалось сохранить')}
               onResetGame={() => {
@@ -507,7 +592,7 @@ export default function MainMenu({
                 icon={Settings2}
                 accent="violet"
                 label="Настройки"
-                hint="Автосохранение, статистика, сброс"
+                hint="Звук, автосохранение, статистика"
                 onClick={() => {
                   setView('settings')
                   setMessage('')

@@ -196,6 +196,13 @@ function Barn({ position, color, night }) {
           emissiveIntensity={night ? 1.5 : 0.2}
         />
       </mesh>
+      <pointLight
+        position={[0.9, 1.55, 1.9]}
+        color="#ffd27a"
+        intensity={night ? 1.6 : 0.25}
+        distance={7}
+        decay={2}
+      />
     </group>
   )
 }
@@ -255,6 +262,13 @@ function MountainTower({ position, night }) {
           />
         </mesh>
       ))}
+      <pointLight
+        position={[0, 2.4, 1.8]}
+        color="#ffd27a"
+        intensity={night ? 1.9 : 0.3}
+        distance={8}
+        decay={2}
+      />
     </group>
   )
 }

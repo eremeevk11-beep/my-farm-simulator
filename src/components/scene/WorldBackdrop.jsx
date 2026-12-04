@@ -175,9 +175,11 @@ function WorldBackdrop({ activeMap, isNight }) {
   const layout = useMemo(() => buildLayout(activeMap, highlands), [activeMap, highlands])
   const windowMaterial = useRef()
   const fogMaterial = useRef()
+  const drift = useRef()
 
   useFrame((_, delta) => {
     const k = 1 - Math.exp(-delta * 1.5)
+    if (drift.current) drift.current.rotation.y += delta * 0.006
     if (windowMaterial.current) {
       const target = isNight ? 0.9 : 0.18
       windowMaterial.current.opacity += (target - windowMaterial.current.opacity) * k
@@ -257,35 +259,37 @@ function WorldBackdrop({ activeMap, isNight }) {
         <boxGeometry args={[1, 1, 1]} />
       </Instances>
 
-      <Instances
-        items={layout.fogBanks}
-        material={
-          <meshBasicMaterial
-            ref={fogMaterial}
-            color={DAY_FOG}
-            transparent
-            opacity={0.13}
-            depthWrite={false}
-          />
-        }
-      >
-        <circleGeometry args={[1, 28]} />
-      </Instances>
+      <group ref={drift}>
+        <Instances
+          items={layout.fogBanks}
+          material={
+            <meshBasicMaterial
+              ref={fogMaterial}
+              color={DAY_FOG}
+              transparent
+              opacity={0.13}
+              depthWrite={false}
+            />
+          }
+        >
+          <circleGeometry args={[1, 28]} />
+        </Instances>
 
-      <Instances
-        items={layout.clouds}
-        material={
-          <meshStandardMaterial
-            color="#f7fbfb"
-            roughness={1}
-            transparent
-            opacity={0.82}
-            depthWrite={false}
-          />
-        }
-      >
-        <icosahedronGeometry args={[1, 1]} />
-      </Instances>
+        <Instances
+          items={layout.clouds}
+          material={
+            <meshStandardMaterial
+              color="#f7fbfb"
+              roughness={1}
+              transparent
+              opacity={0.82}
+              depthWrite={false}
+            />
+          }
+        >
+          <icosahedronGeometry args={[1, 1]} />
+        </Instances>
+      </group>
     </group>
   )
 }
