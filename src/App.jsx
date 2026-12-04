@@ -4,6 +4,7 @@ import { hasAutosave } from './game/saveSlots.js'
 import useBackgroundMusic from './hooks/useBackgroundMusic.js'
 import { useGameEngine } from './hooks/useGameEngine.js'
 import useGameSounds from './hooks/useGameSounds.js'
+import AchievementsModal from './components/AchievementsModal.jsx'
 import FarmScene from './components/FarmScene.jsx'
 import HeaderStats from './components/HeaderStats.jsx'
 import MainMenu from './components/MainMenu.jsx'
@@ -13,12 +14,14 @@ import ToastStack from './components/ToastStack.jsx'
 
 export default function App() {
   const game = useGameEngine()
+  const { harvestAll, plantAll } = game
   const { musicEnabled, setMusicEnabled } = useBackgroundMusic()
   const { soundEnabled, setSoundEnabled } = useGameSounds({
     effects: game.effects,
     stats: game.stats,
   })
   const [skillsOpen, setSkillsOpen] = useState(false)
+  const [achievementsOpen, setAchievementsOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(() => !hasAutosave())
 
   useEffect(() => {
@@ -28,14 +31,32 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.key !== 'Escape') return
-      // Навыки сами закрываются по Esc и не должны закрывать меню под собой.
-      if (skillsOpen) return
-      setMenuOpen((open) => !open)
+      if (event.key === 'Escape') {
+        // Модальные окна сами закрываются по Esc и не должны открывать меню под собой.
+        if (skillsOpen || achievementsOpen) return
+        setMenuOpen((open) => !open)
+        return
+      }
+      if (menuOpen || skillsOpen || achievementsOpen) return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return
+      }
+      const key = event.key.toLowerCase()
+      if (key === 'h') {
+        event.preventDefault()
+        harvestAll()
+      } else if (key === 'p') {
+        event.preventDefault()
+        plantAll()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [skillsOpen])
+  }, [skillsOpen, achievementsOpen, menuOpen, harvestAll, plantAll])
 
   const startNewGame = () => {
     game.resetGame()
@@ -100,6 +121,8 @@ export default function App() {
             seeds={game.seeds}
             selectedSeedId={game.selectedSeed}
             onOpenSkills={() => setSkillsOpen(true)}
+            onOpenAchievements={() => setAchievementsOpen(true)}
+            claimableAchievements={game.claimableAchievements}
             onSwitchMap={game.switchMap}
           />
 
@@ -114,6 +137,7 @@ export default function App() {
             upgrades={game.upgrades}
             autoSell={game.settings.autoSell}
             mapConfig={game.mapConfig}
+            market={game.market}
             now={game.now}
             isNight={!game.dayInfo.isDay}
             onSelectSeed={game.selectSeed}
@@ -159,6 +183,13 @@ export default function App() {
         coins={game.coins}
         upgrades={game.upgrades}
         onBuyUpgrade={game.buyUpgrade}
+      />
+
+      <AchievementsModal
+        open={achievementsOpen}
+        onClose={() => setAchievementsOpen(false)}
+        achievements={game.achievements}
+        onClaim={game.claimAchievement}
       />
     </div>
   )

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   ArrowLeft,
+  BookOpen,
   Check,
   ChevronRight,
   Coins,
@@ -229,6 +230,61 @@ function SettingsView({
   )
 }
 
+function HelpView() {
+  const blocks = [
+    {
+      title: 'С чего начать',
+      text: 'Выберите семя во вкладке «Семена» справа и нажмите на свободную грядку. Спелое растение собирается кликом. Зажатие мыши повторяет действие серией — удобно для нескольких грядок подряд.',
+    },
+    {
+      title: 'Грядки и деревья',
+      text: 'Новые грядки и места под деревья открываются за монеты прямо на ферме. Деревья растут в 8–20 раз дольше культур и не собираются авто-сборщиком — их урожай забирают вручную.',
+    },
+    {
+      title: 'Массовые действия',
+      text: 'Кнопки «Собрать всё» и «Посадить всё» внизу слева работают с текущей картой. Посадка тратит только имеющиеся семена. Горячие клавиши: H — собрать всё, P — посадить всё, Esc — меню.',
+    },
+    {
+      title: 'День, ночь и офлайн',
+      text: 'Игровые сутки длятся 8 реальных минут. Ночью рост замедлен, но время созревания уже учитывает это, поэтому прогресс не теряется, пока вы закрыли игру.',
+    },
+    {
+      title: 'Спрос дня',
+      text: 'Каждый игровой день один товар продаётся на 50% дороже. Товар дня подсвечен во вкладке «Амбар» и в карточках семян. После полуночи спрос меняется — следите за уведомлением.',
+    },
+    {
+      title: 'Навыки и награды',
+      text: 'Кнопка «Навыки» открывает пассивные улучшения. Кнопка «Награды» — достижения за прогресс: за них дают монеты и очки навыков, которые нужно забрать вручную.',
+    },
+    {
+      title: 'Сохранения',
+      text: 'Игра сохраняется автоматически каждые 5 секунд и после важных действий. В меню есть 4 слота, экспорт текущей игры и импорт сохранения из JSON.',
+    },
+    {
+      title: 'Управление камерой',
+      text: 'Колесо мыши — зум, перетаскивание — поворот, кнопка «Камера» — возврат к исходному виду. Музыку и звуки можно отключить в настройках.',
+    },
+  ]
+
+  return (
+    <div className="space-y-2.5">
+      {blocks.map((block) => (
+        <section
+          key={block.title}
+          className="rounded-2xl border border-white/10 bg-white/10 p-3.5"
+        >
+          <h3 className="flex items-center gap-2 text-xs font-black text-white">
+            <BookOpen className="size-3.5 shrink-0 text-emerald-300" /> {block.title}
+          </h3>
+          <p className="mt-1 text-[11px] font-semibold leading-relaxed text-white/55">
+            {block.text}
+          </p>
+        </section>
+      ))}
+    </div>
+  )
+}
+
 function MapCard({ map, unlocked, active, onSelect }) {
   return (
     <button
@@ -364,16 +420,19 @@ export default function MainMenu({
   const isSlots = view === 'save' || view === 'load'
   const isChapters = view === 'chapters'
   const isSettings = view === 'settings'
-  const hasSubView = isSlots || isChapters || isSettings
+  const isHelp = view === 'help'
+  const hasSubView = isSlots || isChapters || isSettings || isHelp
   const title = isChapters
     ? 'Выбрать главу'
     : isSettings
       ? 'Настройки'
-      : isSlots
-        ? view === 'save'
-          ? 'Сохранить игру'
-          : 'Загрузить игру'
-        : 'Главное меню'
+      : isHelp
+        ? 'Как играть'
+        : isSlots
+          ? view === 'save'
+            ? 'Сохранить игру'
+            : 'Загрузить игру'
+          : 'Главное меню'
 
   const handleSave = (index) => {
     const ok = onSaveSlot(index)
@@ -436,6 +495,8 @@ export default function MainMenu({
               <h1 className="mt-0.5 flex items-center gap-2 truncate text-2xl font-black tracking-tight">
                 {isSettings ? (
                   <Settings2 className="size-6 shrink-0 text-violet-300" />
+                ) : isHelp ? (
+                  <BookOpen className="size-6 shrink-0 text-emerald-300" />
                 ) : isChapters ? (
                   <Map className="size-6 shrink-0 text-emerald-300" />
                 ) : isSlots ? (
@@ -540,6 +601,8 @@ export default function MainMenu({
                 setMessage('Прогресс сброшен')
               }}
             />
+          ) : isHelp ? (
+            <HelpView />
           ) : (
             <div className="space-y-2">
               <MenuButton
@@ -566,6 +629,16 @@ export default function MainMenu({
                 hint="Все карты со скриншотами"
                 onClick={() => {
                   setView('chapters')
+                  setMessage('')
+                }}
+              />
+              <MenuButton
+                icon={BookOpen}
+                accent="violet"
+                label="Как играть"
+                hint="Правила, спрос дня и горячие клавиши"
+                onClick={() => {
+                  setView('help')
                   setMessage('')
                 }}
               />

@@ -1,4 +1,4 @@
-import { Coins, Info, Lock, Moon, Sparkles, Sprout, Sun } from 'lucide-react'
+import { Coins, Info, Lock, Moon, Sparkles, Sprout, Sun, Trophy } from 'lucide-react'
 import { MAPS } from '../data/maps.js'
 import {
   DAY_GROWTH_FACTOR,
@@ -43,6 +43,8 @@ export default function HeaderStats({
   seeds,
   selectedSeedId,
   onOpenSkills,
+  onOpenAchievements,
+  claimableAchievements = 0,
   onSwitchMap,
 }) {
   const growthFactor = dayInfo.isDay ? DAY_GROWTH_FACTOR : NIGHT_GROWTH_FACTOR
@@ -132,6 +134,20 @@ export default function HeaderStats({
         levelInfo={levelInfo}
         className="hidden w-40 sm:flex"
       />
+
+      <button
+        type="button"
+        onClick={onOpenAchievements}
+        className={`${pill} relative gap-1.5 border-amber-200 bg-amber-50/95 px-2.5 text-xs font-extrabold text-amber-700 transition hover:-translate-y-0.5 hover:bg-amber-100 active:translate-y-0`}
+      >
+        <Trophy className="size-4" />
+        <span className="hidden md:inline">Награды</span>
+        {claimableAchievements > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-amber-500 text-[11px] font-black text-white shadow-md animate-pop">
+            {claimableAchievements}
+          </span>
+        )}
+      </button>
 
       <button
         type="button"

@@ -6,18 +6,26 @@ import {
   getMap,
   plotUnlockCost,
   seedCostFor,
-  sellPriceFor,
   treeUnlockCost,
   xpFor,
 } from '../data/maps.js'
 import { TREES } from '../data/trees.js'
+import { ACHIEVEMENTS, achievementProgress, getAchievement } from '../data/achievements.js'
 import {
   autoHarvesterLevel,
   getUpgrade,
   luckyChance,
   xpMultiplier,
 } from '../data/upgrades.js'
-import { AUTOSAVE_MS, EFFECT_LIFETIME_MS, SAVE_KEY, SAVE_VERSION, TICK_MS } from '../game/constants.js'
+import {
+  AUTOSAVE_MS,
+  EFFECT_LIFETIME_MS,
+  SAVE_KEY,
+  SAVE_VERSION,
+  SUPPORTED_SAVE_VERSIONS,
+  TICK_MS,
+} from '../game/constants.js'
+import { MARKET_BONUS, marketItemFor, marketSellPrice } from '../game/market.js'
 import {
   downloadCurrent,
   downloadSlot,
@@ -80,6 +88,7 @@ function createInitialState() {
     settings: { autoSell: false },
     stats: { harvested: 0, planted: 0, earned: 0 },
     selectedCrop: 'wheat',
+    achievements: [],
     effects: [],
     effectSeq: 0,
     saveRevision: 0,
@@ -164,6 +173,15 @@ function normalizeState(raw) {
 
   const activeMap = unlockedMaps.includes(raw.activeMap) ? raw.activeMap : MAPS[0].id
   const selected = getItem(raw.selectedCrop)
+  const achievements = Array.isArray(raw.achievements)
+    ? [
+        ...new Set(
+          raw.achievements.filter(
+            (id) => typeof id === 'string' && Boolean(getAchievement(id)),
+          ),
+        ),
+      ]
+    : []
 
   return {
     ...base,
@@ -177,6 +195,7 @@ function normalizeState(raw) {
     activeMap,
     unlockedMaps,
     maps,
+    achievements,
     upgrades: Object.fromEntries(
       Object.entries(base.upgrades).map(([id, value]) => [
         id,
@@ -199,10 +218,38 @@ function loadState() {
     const raw = window.localStorage.getItem(SAVE_KEY)
     if (!raw) return createInitialState()
     const parsed = JSON.parse(raw)
-    if (!parsed || (parsed.version !== 1 && parsed.version !== SAVE_VERSION)) {
+    if (!parsed || !SUPPORTED_SAVE_VERSIONS.includes(parsed.version)) {
       return createInitialState()
     }
-    return normalizeState(parsed)
+    const loaded = normalizeState(parsed)
+    const lastSeenAt = safeNumber(parsed.lastSeenAt)
+    const now = Date.now()
+    // Короткое отсутствие не считаем поводом для отдельного приветствия.
+    if (lastSeenAt > 0 && now - lastSeenAt > 60_000) {
+      const ready = Object.values(loaded.maps).reduce(
+        (count, map) =>
+          count +
+          map.plots.filter((cell) => isPlotReady(cell, now)).length +
+          map.treeSlots.filter((cell) => isPlotReady(cell, now)).length,
+        0,
+      )
+      if (ready > 0) {
+        return {
+          ...loaded,
+          effectSeq: 1,
+          effects: [
+            {
+              id: 1,
+              plotId: null,
+              text: `С возвращением! Готово к сбору: ${ready}`,
+              kind: 'success',
+              createdAt: now,
+            },
+          ],
+        }
+      }
+    }
+    return loaded
   } catch {
     return createInitialState()
   }
@@ -371,7 +418,10 @@ function harvestCell(state, target, cell, now, random, compact = false) {
   const map = getMap(state.activeMap)
   const doubled = random() < luckyChance(state.upgrades)
   const amount = doubled ? 2 : 1
-  const coinsEarned = state.settings.autoSell ? sellPriceFor(item, map) * amount : 0
+  const day = getDayInfo(now, state.startedAt).day
+  const coinsEarned = state.settings.autoSell
+    ? marketSellPrice(item, map, day) * amount
+    : 0
   const xpGained = Math.round(xpFor(item, map) * xpMultiplier(state.upgrades))
   const progression = applyXp(state, xpGained)
 
@@ -548,6 +598,48 @@ function gameReducer(state, action) {
       return next === state ? state : withSave(next)
     }
 
+    case 'CLAIM_ACHIEVEMENT': {
+      const achievement = getAchievement(action.id)
+      if (!achievement) return state
+      if (state.achievements.includes(achievement.id)) return state
+      const progress = achievementProgress(achievement, state)
+      if (!progress.done) return state
+
+      const coins = achievement.reward.coins ?? 0
+      const skillPoints = achievement.reward.skillPoints ?? 0
+      let next = {
+        ...state,
+        coins: state.coins + coins,
+        skillPoints: state.skillPoints + skillPoints,
+        achievements: [...state.achievements, achievement.id],
+      }
+      const rewardParts = []
+      if (coins > 0) rewardParts.push(`+${formatNumber(coins)} монет`)
+      if (skillPoints > 0) {
+        rewardParts.push(
+          `+${skillPoints} ${plural(skillPoints, ['очко', 'очка', 'очков'])} ${plural(
+            skillPoints,
+            ['навыка', 'навыков', 'навыков'],
+          )}`,
+        )
+      }
+      next = notice(
+        next,
+        `${achievement.name}: ${rewardParts.join(' · ')}`,
+        'level',
+        action.now,
+      )
+      return withSave(next)
+    }
+
+    case 'DAY_CHANGED': {
+      const item = marketItemFor(action.day)
+      const text = item
+        ? `День ${action.day}. Спрос: ${item.emoji} ${item.name} +${Math.round(MARKET_BONUS * 100)}%`
+        : `Наступил день ${action.day}`
+      return notice(state, text, 'info', action.now)
+    }
+
     case 'SELECT_SEED': {
       const item = getItem(action.itemId)
       if (!item || state.level < item.unlockLevel) return state
@@ -577,7 +669,8 @@ function gameReducer(state, action) {
       const quantity =
         action.quantity === 'all' ? available : Math.min(available, Math.max(1, action.quantity ?? 1))
       if (quantity <= 0) return state
-      const earned = sellPriceFor(item, getMap(state.activeMap)) * quantity
+      const day = getDayInfo(action.now ?? Date.now(), state.startedAt).day
+      const earned = marketSellPrice(item, getMap(state.activeMap), day) * quantity
       let next = {
         ...state,
         coins: state.coins + earned,
@@ -591,12 +684,13 @@ function gameReducer(state, action) {
     case 'SELL_ALL': {
       const produce = { ...state.produce }
       const map = getMap(state.activeMap)
+      const day = getDayInfo(action.now ?? Date.now(), state.startedAt).day
       let earned = 0
       let sold = 0
       for (const item of [...CROPS, ...TREES]) {
         const quantity = produce[item.id] ?? 0
         if (quantity <= 0) continue
-        earned += quantity * sellPriceFor(item, map)
+        earned += quantity * marketSellPrice(item, map, day)
         sold += quantity
         produce[item.id] = 0
       }
@@ -817,6 +911,10 @@ export function useGameEngine() {
     [],
   )
   const plantAll = useCallback(() => dispatch({ type: 'PLANT_ALL', now: Date.now() }), [])
+  const claimAchievement = useCallback(
+    (id) => dispatch({ type: 'CLAIM_ACHIEVEMENT', id, now: Date.now() }),
+    [],
+  )
   const selectSeed = useCallback((itemId) => dispatch({ type: 'SELECT_SEED', itemId }), [])
   const buySeed = useCallback(
     (itemId, quantity = 1) => dispatch({ type: 'BUY_SEED', itemId, quantity }),
@@ -835,7 +933,7 @@ export function useGameEngine() {
   const switchMap = useCallback((mapId) => dispatch({ type: 'SWITCH_MAP', mapId }), [])
   const resetGame = useCallback(() => dispatch({ type: 'RESET' }), [])
   const importGame = useCallback((data) => {
-    if (!data || (data.version !== 1 && data.version !== SAVE_VERSION)) return false
+    if (!data || !SUPPORTED_SAVE_VERSIONS.includes(data.version)) return false
     dispatch({ type: 'IMPORT_GAME', state: data, now: Date.now() })
     return true
   }, [])
@@ -903,6 +1001,31 @@ export function useGameEngine() {
     [game.maps, now],
   )
 
+  const market = useMemo(
+    () => ({ day: dayInfo.day, item: marketItemFor(dayInfo.day), bonus: MARKET_BONUS }),
+    [dayInfo.day],
+  )
+
+  const achievements = useMemo(
+    () =>
+      ACHIEVEMENTS.map((achievement) => ({
+        ...achievement,
+        ...achievementProgress(achievement, game),
+        claimed: game.achievements.includes(achievement.id),
+      })),
+    [game],
+  )
+  const claimableAchievements = achievements.filter(
+    (achievement) => achievement.done && !achievement.claimed,
+  ).length
+
+  const lastDayRef = useRef(dayInfo.day)
+  useEffect(() => {
+    if (lastDayRef.current === dayInfo.day) return
+    lastDayRef.current = dayInfo.day
+    dispatch({ type: 'DAY_CHANGED', day: dayInfo.day, now: Date.now() })
+  }, [dayInfo.day])
+
   return {
     game,
     plots,
@@ -924,11 +1047,15 @@ export function useGameEngine() {
     mapConfig,
     dayInfo,
     totalReady,
+    market,
+    achievements,
+    claimableAchievements,
     lastSavedAt,
     slots,
     interact,
     harvestAll,
     plantAll,
+    claimAchievement,
     selectSeed,
     buySeed,
     sellProduce,

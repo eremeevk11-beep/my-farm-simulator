@@ -1,4 +1,4 @@
-import { SAVE_KEY, SAVE_VERSION } from './constants.js'
+import { SAVE_KEY, SAVE_VERSION, SUPPORTED_SAVE_VERSIONS } from './constants.js'
 
 export const SLOT_COUNT = 4
 const slotKey = (index) => `${SAVE_KEY}-slot-${index + 1}`
@@ -9,7 +9,8 @@ export function serializeState(state, savedAt = Date.now()) {
   delete persisted.effects
   delete persisted.effectSeq
   delete persisted.saveRevision
-  return { ...persisted, version: SAVE_VERSION, savedAt }
+  // По этому полю при следующем запуске понимаем, сколько игрока не было.
+  return { ...persisted, version: SAVE_VERSION, savedAt, lastSeenAt: savedAt }
 }
 
 export function hasAutosave() {
@@ -23,7 +24,7 @@ function readEntry(index) {
     const raw = window.localStorage.getItem(slotKey(index))
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    if (!parsed || (parsed.version !== 1 && parsed.version !== SAVE_VERSION)) return null
+    if (!parsed || !SUPPORTED_SAVE_VERSIONS.includes(parsed.version)) return null
     return parsed
   } catch {
     return null

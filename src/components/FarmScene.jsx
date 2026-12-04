@@ -264,7 +264,7 @@ export default function FarmScene({
 
           {!isZoomedOut && (
             <p className="flex h-9 items-center gap-1.5 rounded-xl bg-stone-900/60 px-2.5 text-[10px] font-bold text-white backdrop-blur-xl">
-              <MousePointer2 className="size-3.5" /> Клик — посадить/собрать · зажать — серия · колесо — зум
+              <MousePointer2 className="size-3.5" /> Клик — посадить/собрать · зажать — серия · H/P — массово · колесо — зум
             </p>
           )}
         </div>

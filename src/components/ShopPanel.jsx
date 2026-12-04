@@ -12,8 +12,9 @@ import {
 } from 'lucide-react'
 import { CROPS, SEED_PACK_SIZES } from '../data/crops.js'
 import { getItem, itemDurationMs, itemEffectiveDurationMs } from '../data/items.js'
-import { seedCostFor, sellPriceFor, xpFor } from '../data/maps.js'
+import { seedCostFor, xpFor } from '../data/maps.js'
 import { TREES } from '../data/trees.js'
+import { marketSellPrice } from '../game/market.js'
 import { formatDuration, formatNumber, plural } from '../utils/format.js'
 
 const accentStyles = {
@@ -39,12 +40,15 @@ function SeedCard({
   isTree,
   now,
   isNight,
+  marketDay,
+  boosted,
   onSelect,
   onBuy,
 }) {
   const locked = level < item.unlockLevel
   const seedCost = seedCostFor(item, mapConfig)
   const cost = seedCost * pack
+  const price = marketSellPrice(item, mapConfig, marketDay)
   const baseDuration = itemDurationMs(item.id, upgrades, mapConfig.growthFactor)
   const duration = itemEffectiveDurationMs(
     item.id,
@@ -95,8 +99,13 @@ function SeedCard({
             <span className="flex items-center gap-0.5" title={durationHint}>
               <Timer className="size-3" /> {formatDuration(duration)}
             </span>
-            <span className="flex items-center gap-0.5 text-amber-600">
-              <Coins className="size-3" /> {formatNumber(sellPriceFor(item, mapConfig))}
+            <span className="flex items-center gap-0.5 text-amber-600" title={boosted ? 'Товар дня: цена продажи +50%' : undefined}>
+              <Coins className="size-3" /> {formatNumber(price)}
+              {boosted && (
+                <span className="rounded bg-orange-100 px-1 py-0.5 text-[9px] font-black text-orange-700">
+                  спрос +50%
+                </span>
+              )}
             </span>
             <span className="flex items-center gap-0.5 text-violet-500">
               <TrendingUp className="size-3" /> +{xpFor(item, mapConfig)} XP
@@ -133,15 +142,32 @@ function SeedCard({
   )
 }
 
-function BarnTab({ produce, coins, autoSell, mapConfig, onSell, onSellAll, onToggleAutoSell }) {
+function BarnTab({ produce, coins, autoSell, mapConfig, market, onSell, onSellAll, onToggleAutoSell }) {
+  const marketDay = market?.day ?? 1
+  const priceOf = (item) => marketSellPrice(item, mapConfig, marketDay)
   const totalItems = ALL_ITEMS.reduce((sum, item) => sum + (produce[item.id] ?? 0), 0)
   const totalValue = ALL_ITEMS.reduce(
-    (sum, item) => sum + (produce[item.id] ?? 0) * sellPriceFor(item, mapConfig),
+    (sum, item) => sum + (produce[item.id] ?? 0) * priceOf(item),
     0,
   )
 
   return (
     <div className="scrollbar-thin flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
+      {market?.item && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/80 px-3 py-2">
+          <span className="text-xl">{market.item.emoji}</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-black uppercase tracking-wider text-orange-500">
+              Спрос дня
+            </p>
+            <p className="truncate text-xs font-extrabold text-orange-800">
+              {market.item.name} · +{Math.round(market.bonus * 100)}% к продаже
+            </p>
+          </div>
+          <TrendingUp className="size-4 shrink-0 text-orange-500" />
+        </div>
+      )}
+
       <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-3">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -184,6 +210,7 @@ function BarnTab({ produce, coins, autoSell, mapConfig, onSell, onSellAll, onTog
       <div className="space-y-2">
         {ALL_ITEMS.map((item) => {
           const count = produce[item.id] ?? 0
+          const boosted = market?.item?.id === item.id
           return (
             <div
               key={item.id}
@@ -199,9 +226,16 @@ function BarnTab({ produce, coins, autoSell, mapConfig, onSell, onSellAll, onTog
                 {item.emoji}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-extrabold text-stone-700">{item.name}</p>
+                <p className="flex items-center gap-1 truncate text-xs font-extrabold text-stone-700">
+                  {item.name}
+                  {boosted && (
+                    <span className="rounded bg-orange-100 px-1 py-0.5 text-[9px] font-black text-orange-700">
+                      спрос
+                    </span>
+                  )}
+                </p>
                 <p className="text-[10px] font-bold text-stone-400">
-                  {formatNumber(sellPriceFor(item, mapConfig))} монет / шт · в амбаре: {count}
+                  {formatNumber(priceOf(item))} монет / шт · в амбаре: {count}
                 </p>
               </div>
               <button
@@ -241,6 +275,7 @@ export default function ShopPanel({
   upgrades,
   autoSell,
   mapConfig,
+  market,
   now,
   isNight,
   onSelectSeed,
@@ -314,6 +349,7 @@ export default function ShopPanel({
             coins={coins}
             autoSell={autoSell}
             mapConfig={mapConfig}
+            market={market}
             onSell={onSellProduce}
             onSellAll={onSellAll}
             onToggleAutoSell={onToggleAutoSell}
@@ -366,6 +402,8 @@ export default function ShopPanel({
                   isTree={tab === 'trees'}
                   now={now}
                   isNight={isNight}
+                  marketDay={market?.day ?? 1}
+                  boosted={market?.item?.id === item.id}
                   onSelect={onSelectSeed}
                   onBuy={onBuySeed}
                 />
