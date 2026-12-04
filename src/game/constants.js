@@ -1,4 +1,5 @@
 export const SAVE_KEY = 'cozy-farm-save-v1'
+/** Актуальная версия формата сохранения. */
 export const SAVE_VERSION = 3
 /** Старые версии читаем, чтобы не терять прогресс игроков. */
 export const SUPPORTED_SAVE_VERSIONS = [1, 2, 3]
