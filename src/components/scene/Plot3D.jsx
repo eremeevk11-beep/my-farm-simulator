@@ -17,10 +17,19 @@ const effectColors = {
   success: '#86efac',
 }
 
+const defaultTheme = {
+  frame: '#b98857',
+  soil: '#795132',
+  soilLocked: '#9a8d80',
+  furrow: '#603d24',
+  furrowLocked: '#8b8075',
+}
+
 export default function Plot3D({
   plot,
   position,
   mapId,
+  mapConfig,
   effects,
   selectedSeed,
   onInteract,
@@ -35,6 +44,7 @@ export default function Plot3D({
     (effect) => effect.kind === 'crop' || effect.kind === 'coin',
   )?.id
   const lockCost = plotUnlockCost(mapId, plot.id)
+  const theme = mapConfig?.plotTheme ?? defaultTheme
 
   return (
     <group position={position}>
@@ -47,7 +57,7 @@ export default function Plot3D({
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial color="#b98857" roughness={0.95} />
+          <meshStandardMaterial color={theme.frame} roughness={0.95} />
         </RoundedBox>
         <RoundedBox
           args={[1.82, 0.2, 1.82]}
@@ -58,7 +68,7 @@ export default function Plot3D({
           receiveShadow
         >
           <meshStandardMaterial
-            color={plot.unlocked ? '#795132' : '#9a8d80'}
+            color={plot.unlocked ? theme.soil : theme.soilLocked}
             roughness={1}
             emissive={hovered ? '#3f2d1c' : '#000000'}
             emissiveIntensity={hovered ? 0.28 : 0}
@@ -67,7 +77,10 @@ export default function Plot3D({
         {[-0.45, 0, 0.45].map((offset) => (
           <mesh key={offset} position={[0, 0.28, offset]} receiveShadow>
             <boxGeometry args={[1.6, 0.025, 0.11]} />
-            <meshStandardMaterial color={plot.unlocked ? '#603d24' : '#8b8075'} roughness={1} />
+            <meshStandardMaterial
+              color={plot.unlocked ? theme.furrow : theme.furrowLocked}
+              roughness={1}
+            />
           </mesh>
         ))}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]}>

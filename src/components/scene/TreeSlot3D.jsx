@@ -17,11 +17,18 @@ const effectColors = {
   success: '#86efac',
 }
 
+const defaultTheme = {
+  ring: '#9bb47c',
+  soil: '#775335',
+  soilLocked: '#9a8d80',
+}
+
 /** Отдельное место в саду под плодовое дерево. */
 export default function TreeSlot3D({
   slot,
   position,
   mapId,
+  mapConfig,
   effects,
   selectedSeed,
   onInteract,
@@ -36,18 +43,19 @@ export default function TreeSlot3D({
     (effect) => effect.kind === 'crop' || effect.kind === 'coin',
   )?.id
   const lockCost = treeUnlockCost(mapId, slot.id)
+  const theme = mapConfig?.treeTheme ?? defaultTheme
 
   return (
     <group position={position}>
       <group onPointerDown={start} onPointerOver={hoverIn} onPointerOut={hoverOut}>
         <mesh position={[0, 0.08, 0]} receiveShadow castShadow>
           <cylinderGeometry args={[1.05, 1.12, 0.16, 20]} />
-          <meshStandardMaterial color="#9bb47c" roughness={1} />
+          <meshStandardMaterial color={theme.ring} roughness={1} />
         </mesh>
         <mesh position={[0, 0.17, 0]} receiveShadow castShadow>
           <cylinderGeometry args={[0.88, 0.9, 0.12, 20]} />
           <meshStandardMaterial
-            color={slot.unlocked ? '#775335' : '#9a8d80'}
+            color={slot.unlocked ? theme.soil : theme.soilLocked}
             roughness={1}
             emissive={hovered ? '#3f2d1c' : '#000000'}
             emissiveIntensity={hovered ? 0.28 : 0}

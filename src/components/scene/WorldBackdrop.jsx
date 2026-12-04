@@ -48,6 +48,7 @@ function buildLayout(activeMap, highlands) {
 
   const mountainsFar = []
   const mountainsNear = []
+  const snowCaps = []
   const farCount = (highlands ? 32 : 22) + Math.floor(random() * 10)
   const nearCount = (highlands ? 20 : 14) + Math.floor(random() * 8)
 
@@ -56,11 +57,22 @@ function buildLayout(activeMap, highlands) {
     const radius = 60 + random() * 35
     const height = 12 + random() * (highlands ? 16 : 12)
     const base = 6 + random() * 7
+    const rotation = random() * TAU
+    const x = Math.cos(angle) * radius
+    const z = Math.sin(angle) * radius
     mountainsFar.push({
-      position: [Math.cos(angle) * radius, height / 2 - 1, Math.sin(angle) * radius],
-      rotation: [0, random() * TAU, 0],
+      position: [x, height / 2 - 1, z],
+      rotation: [0, rotation, 0],
       scale: [base, height, base],
     })
+    if (highlands) {
+      const capHeight = height * 0.3
+      snowCaps.push({
+        position: [x, height - 1 - capHeight / 2, z],
+        rotation: [0, rotation, 0],
+        scale: [base * 0.4, capHeight, base * 0.4],
+      })
+    }
   }
 
   for (let index = 0; index < nearCount; index += 1) {
@@ -68,11 +80,22 @@ function buildLayout(activeMap, highlands) {
     const radius = 36 + random() * 24
     const height = 6 + random() * (highlands ? 10 : 7)
     const base = 3.5 + random() * 5
+    const rotation = random() * TAU
+    const x = Math.cos(angle) * radius
+    const z = Math.sin(angle) * radius
     mountainsNear.push({
-      position: [Math.cos(angle) * radius, height / 2 - 1, Math.sin(angle) * radius],
-      rotation: [0, random() * TAU, 0],
+      position: [x, height / 2 - 1, z],
+      rotation: [0, rotation, 0],
       scale: [base, height, base],
     })
+    if (highlands && height > 10) {
+      const capHeight = height * 0.26
+      snowCaps.push({
+        position: [x, height - 1 - capHeight / 2, z],
+        rotation: [0, rotation, 0],
+        scale: [base * 0.38, capHeight, base * 0.38],
+      })
+    }
   }
 
   const buildings = []
@@ -116,12 +139,12 @@ function buildLayout(activeMap, highlands) {
   }
 
   const clouds = []
-  const cloudCount = 12 + Math.floor(random() * 8)
+  const cloudCount = (highlands ? 9 : 12) + Math.floor(random() * 8)
   for (let index = 0; index < cloudCount; index += 1) {
     const angle = random() * TAU
     const radius = 42 + random() * 55
     const x = Math.cos(angle) * radius
-    const y = 14 + random() * 18
+    const y = (highlands ? 11 : 14) + random() * (highlands ? 13 : 18)
     const z = Math.sin(angle) * radius
     const width = 4 + random() * 7
     clouds.push(
@@ -132,10 +155,10 @@ function buildLayout(activeMap, highlands) {
   }
 
   const fogBanks = []
-  const fogCount = 7 + Math.floor(random() * 5)
+  const fogCount = (highlands ? 12 : 7) + Math.floor(random() * 5)
   for (let index = 0; index < fogCount; index += 1) {
     const angle = random() * TAU
-    const radius = 30 + random() * 45
+    const radius = (highlands ? 24 : 30) + random() * 45
     fogBanks.push({
       position: [Math.cos(angle) * radius, 0.5 + random() * 1.8, Math.sin(angle) * radius],
       rotation: [-Math.PI / 2, 0, random() * TAU],
@@ -143,7 +166,7 @@ function buildLayout(activeMap, highlands) {
     })
   }
 
-  return { mountainsFar, mountainsNear, buildings, windows, clouds, fogBanks }
+  return { mountainsFar, mountainsNear, snowCaps, buildings, windows, clouds, fogBanks }
 }
 
 /** Дальний мир вокруг фермы: горы, туман, облака и силуэт мегаполиса. */
@@ -180,6 +203,17 @@ function WorldBackdrop({ activeMap, isNight }) {
       >
         <coneGeometry args={[1, 1, 5]} />
       </Instances>
+
+      {layout.snowCaps.length > 0 && (
+        <Instances
+          items={layout.snowCaps}
+          material={
+            <meshStandardMaterial color="#eef5f5" roughness={0.9} flatShading />
+          }
+        >
+          <coneGeometry args={[1, 1, 5]} />
+        </Instances>
+      )}
 
       <Instances
         items={layout.mountainsNear}

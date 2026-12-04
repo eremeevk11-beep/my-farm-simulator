@@ -59,7 +59,11 @@ function Atmosphere({ mapConfig, isNight }) {
   return (
     <>
       <color ref={background} attach="background" args={[mapConfig.skyDay]} />
-      <fog ref={fog} attach="fog" args={[mapConfig.skyDay, 55, 220]} />
+      <fog
+        ref={fog}
+        attach="fog"
+        args={[mapConfig.skyDay, mapConfig.fogNear ?? 55, mapConfig.fogFar ?? 220]}
+      />
       <ambientLight ref={ambient} intensity={0.72} />
       <hemisphereLight ref={hemisphere} args={['#e8f7dd', '#7a5b3c', 0.75]} />
       <directionalLight
@@ -161,6 +165,7 @@ export default function FarmScene({
             plot={plot}
             position={plotPosition(plot.id, columns, rows)}
             mapId={activeMap}
+            mapConfig={mapConfig}
             effects={effects}
             selectedSeed={selectedSeed}
             onInteract={onInteract}
@@ -174,6 +179,7 @@ export default function FarmScene({
             slot={slot}
             position={treePosition(slot.id, treeSlots.length, treeZ)}
             mapId={activeMap}
+            mapConfig={mapConfig}
             effects={effects}
             selectedSeed={selectedSeed}
             onInteract={onInteract}
