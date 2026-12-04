@@ -60,9 +60,36 @@ export const MAP_BY_ID = Object.fromEntries(MAPS.map((map) => [map.id, map]))
 
 export const getMap = (id) => MAP_BY_ID[id] ?? MAPS[0]
 
-export const plotUnlockCost = (mapId, index) => getMap(mapId).plotCosts[index] ?? Infinity
+/**
+ * Цены в карте перечислены только для закрытых ячеек: первые `startingPlots` /
+ * `startingTrees` уже открыты и не должны занимать элементы массива. Если
+ * массив всё же окажется короче, цену продолжаем по тому же коэффициенту
+ * роста, чтобы игрок никогда не увидел бесконечность.
+ */
+const costAt = (costs, index) => {
+  if (costs.length === 0) return 0
+  if (index <= 0) return costs[0]
+  if (index < costs.length) return costs[index]
 
-export const treeUnlockCost = (mapId, index) => getMap(mapId).treeCosts[index] ?? Infinity
+  const last = costs[costs.length - 1]
+  const previous = costs[costs.length - 2] ?? last
+  const growth = previous > 0 ? Math.max(1.1, last / previous) : 1.6
+  let cost = last
+  for (let step = costs.length; step <= index; step += 1) {
+    cost = Math.round((cost * growth) / 10) * 10
+  }
+  return cost
+}
+
+export const plotUnlockCost = (mapId, index) => {
+  const map = getMap(mapId)
+  return costAt(map.plotCosts, index - map.startingPlots)
+}
+
+export const treeUnlockCost = (mapId, index) => {
+  const map = getMap(mapId)
+  return costAt(map.treeCosts, index - map.startingTrees)
+}
 
 export const seedCostFor = (item, map) => Math.round(item.seedCost * map.seedCostFactor)
 
